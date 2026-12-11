@@ -25,7 +25,7 @@ export function Footer() {
           </a>
         </div>
         <div>
-          <h3>Visit us</h3>
+          <h2 className="footer-title">Visit us</h2>
           <ul>
             {(data?.stores || []).map((s) => (
               <li key={s.map_url}>
@@ -37,7 +37,7 @@ export function Footer() {
           </ul>
         </div>
         <div>
-          <h3>Order &amp; help</h3>
+          <h2 className="footer-title">Order &amp; help</h2>
           <ul>
             {phone && (
               <li>

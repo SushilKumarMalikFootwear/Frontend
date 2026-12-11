@@ -1,22 +1,30 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApi } from "@/lib/useApi";
 import type { Colour, ProductDetail, Size, StoreInfo } from "@/lib/types";
 import { percentOff, priceLabel, rupees, waLink } from "@/lib/format";
 import { addToCart, MAX_QTY } from "@/lib/store";
 import { ShoePlaceholder } from "@/components/Logo";
+import { SafeImg } from "@/components/SafeImg";
+import { LoadError } from "@/components/LoadError";
 import { categoryPath, productPath } from "@/lib/urls";
 import { productTitle } from "@/lib/seo";
 
 /** A product's own page (/category/product/): shows the built copy at once, then live prices and stock. */
 export function ProductLive({ initial }: { initial: ProductDetail }) {
-  const { data, error } = useApi<{ product: ProductDetail }>(`/public/products/${encodeURIComponent(initial.selected_color)}`);
+  const { data, error, status, reload } = useApi<{ product: ProductDetail }>(`/public/products/${encodeURIComponent(initial.selected_color)}`);
   const { data: store } = useApi<StoreInfo>("/public/store");
-  if (error) return <NotFound message={error} />;
+  // Removed from the shop: say so. Any other failure: keep the built copy and offer a retry.
+  if (error && status === 404) return <NotFound message={error} />;
   const product = data?.product ?? initial;
-  return <Picker key={`${product.id}|${product.selected_color}`} product={product} whatsapp={store?.whatsapp || null} />;
+  return (
+    <>
+      {error && <LoadError message="Couldn't check the latest prices and stock." onRetry={reload} />}
+      <Picker key={`${product.id}|${product.selected_color}`} product={product} whatsapp={store?.whatsapp || null} />
+    </>
+  );
 }
 
 /**
@@ -106,7 +114,9 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
   const [mediaIndex, setMediaIndex] = useState(0);
   const [size, setSize] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
+  // Shown after "Choose a size" is tapped with no size picked.
+  const [needSize, setNeedSize] = useState(false);
+  const sizesRef = useRef<HTMLDivElement>(null);
 
   const colour = product.colors[colourIndex];
   const name = colour.name || product.name;
@@ -132,25 +142,31 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
     window.history.replaceState(null, "", productPath({ category: product.category, slug: c.slug, id: c.id }));
     setMediaIndex(0);
     setSize(null);
-    setAdded(false);
+    setNeedSize(false);
   }
 
-  function add(goToCart: boolean) {
-    // No size picked yet: add it anyway; the size is chosen in the cart before ordering.
-    if (colour.price_min === null) return;
+  // The one buy action: with a size, add it and go to the cart; without one,
+  // bring the sizes into view and focus the first size in stock.
+  function buy() {
+    if (!selected) {
+      setNeedSize(true);
+      const first = sizesRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      sizesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      first?.focus({ preventScroll: true });
+      return;
+    }
     addToCart({
-      sku: selected ? selected.sku : "",
-      size: selected ? selected.size : "",
+      sku: selected.sku,
+      size: selected.size,
       quantity: qty,
       group_id: colour.id, // links the cart line back to this colour
       name,
       color: colour.color,
-      price: selected ? selected.price : colour.price_min,
-      mrp: selected ? selected.mrp : colour.price_min_mrp,
+      price: selected.price,
+      mrp: selected.mrp,
       image: media.find((m) => m.type === "image")?.url || null,
     });
-    if (goToCart) router.push("/cart/");
-    else setAdded(true);
+    router.push("/cart/");
   }
 
   const askText = `Hi, I'm interested in ${name} (${colour.color})${size ? `, size ${size}` : ""}.`;
@@ -174,7 +190,7 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
             ) : shown.type === "video" ? (
               <video src={shown.url} controls playsInline muted />
             ) : (
-              <img src={shown.url} alt={`${name} in ${colour.color}`} />
+              <SafeImg src={shown.url} alt={`${name} in ${colour.color}`} />
             )}
           </div>
           {media.length > 1 && (
@@ -188,7 +204,7 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
                   aria-label={`Photo ${i + 1}`}
                   onClick={() => setMediaIndex(i)}
                 >
-                  {m.type === "video" ? <span>▶</span> : <img src={m.url} alt="" />}
+                  {m.type === "video" ? <span>▶</span> : <SafeImg src={m.url} alt="" fallback={<span />} />}
                 </button>
               ))}
             </div>
@@ -234,7 +250,7 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
                       aria-pressed={i === colourIndex}
                       onClick={() => chooseColour(i)}
                     >
-                      {img ? <img src={img} alt="" /> : <span className="dot" />}
+                      {img ? <SafeImg src={img} alt="" fallback={<span className="dot" />} /> : <span className="dot" />}
                       {c.color}
                       {!c.in_stock && " (sold out)"}
                     </button>
@@ -248,7 +264,7 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
             <div className="option-label">
               Size: <strong>{size || "choose one"}</strong>
             </div>
-            <div className="sizes">
+            <div className="sizes" ref={sizesRef}>
               {colour.sizes.map((s) => (
                 <button
                   key={s.size}
@@ -259,13 +275,18 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
                   aria-label={s.in_stock ? `Size ${s.size}, ${rupees(s.price)}` : `Size ${s.size}, out of stock`}
                   onClick={() => {
                     setSize(s.size === size ? null : s.size);
-                    setAdded(false);
+                    setNeedSize(false);
                   }}
                 >
                   {s.size}
                 </button>
               ))}
             </div>
+            {needSize && !selected && (
+              <p className="size-hint" role="alert">
+                Pick a size first
+              </p>
+            )}
             <AgeGuide colour={colour} selected={selected} />
           </div>
 
@@ -283,24 +304,12 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
                   </button>
                 </div>
               </div>
-              <div className="buy">
-                <button type="button" className="btn" onClick={() => add(false)}>
-                  {added ? "Added ✓" : "Add to cart"}
-                </button>
-                <button type="button" className="btn btn-gold" onClick={() => add(true)}>
-                  Buy now
+              {/* Sticks to the bottom of the screen on phones (see .buy-bar). */}
+              <div className="buy-bar">
+                <button type="button" className="btn btn-gold" onClick={buy}>
+                  {selected ? `Add to cart · ${rupees(selected.price * qty)}` : "Choose a size"}
                 </button>
               </div>
-              {!selected && (
-                <p className="muted" style={{ fontSize: ".85rem" }}>
-                  Pick your size now, or choose it in the cart before ordering.
-                </p>
-              )}
-              {added && (
-                <p className="notice notice-ok">
-                  Added to your cart. <Link href="/cart/">Go to cart →</Link>
-                </p>
-              )}
             </>
           ) : (
             <p className="notice">This colour is out of stock right now. Ask us on WhatsApp and we&apos;ll tell you when it&apos;s back.</p>
@@ -308,13 +317,16 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
 
           {whatsapp && (
             <a
-              className="btn btn-wa"
+              className="wa-link"
               href={waLink(whatsapp, askText)}
               // Add this page's address when tapped (it is only known in the browser).
               onClick={(e) => (e.currentTarget.href = waLink(whatsapp, `${askText} ${window.location.href}`))}
               target="_blank"
               rel="noopener noreferrer"
             >
+              <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" fill="currentColor">
+                <path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.9S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.8-1.6l-.4-.2-3.8 1.2 1.2-3.7-.3-.4c-1.2-1.8-1.8-3.8-1.8-5.9C5.1 9.9 10 5.2 16 5.2s10.9 4.7 10.9 10.6S22 26.4 16 26.4z" />
+              </svg>
               Ask about this on WhatsApp
             </a>
           )}

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ShopView } from "../shop/ShopView";
 import { allCards, categoryBySlug, filters } from "@/lib/build-data";
 import { categoryPath, slugify } from "@/lib/urls";
-import { categoryDescription, categoryTitle } from "@/lib/seo";
+import { baseOpenGraph, categoryDescription, categoryTitle } from "@/lib/seo";
 
 // One page per category, e.g. /child-sports-shoes/, made at build time.
 export const dynamicParams = false;
@@ -24,10 +24,13 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: PageProps<"/[category]">): Promise<Metadata> {
   const data = await load((await params).category);
   if (!data) return {};
+  const title = categoryTitle(data.category);
+  const description = categoryDescription(data.category, data.count);
   return {
-    title: categoryTitle(data.category),
-    description: categoryDescription(data.category, data.count),
+    title,
+    description,
     alternates: { canonical: categoryPath(data.category) },
+    openGraph: { ...baseOpenGraph, title: `${title} | N.D. Footwear`, description },
   };
 }
 

@@ -4,9 +4,10 @@ import { useApi } from "@/lib/useApi";
 import type { Filters, ProductList } from "@/lib/types";
 import { ProductCard, ProductGridSkeleton } from "@/components/ProductCard";
 import { categoryPath } from "@/lib/urls";
+import { LoadError } from "@/components/LoadError";
 
 export function ProductStrip({ title, tag }: { title: string; tag: string }) {
-  const { data, error, loading } = useApi<ProductList>(`/public/products?tag=${encodeURIComponent(tag)}&limit=8`);
+  const { data, error, loading, reload } = useApi<ProductList>(`/public/products?tag=${encodeURIComponent(tag)}&limit=8`);
   if (!loading && !error && data && data.items.length === 0) return null;
   return (
     <>
@@ -15,7 +16,7 @@ export function ProductStrip({ title, tag }: { title: string; tag: string }) {
         <Link href={`/shop/?tag=${encodeURIComponent(tag)}`}>View all →</Link>
       </div>
       {loading && <ProductGridSkeleton count={4} />}
-      {error && <p className="notice">{error}</p>}
+      {error && <LoadError message={error} onRetry={reload} />}
       {data && (
         <div className="grid">
           {data.items.map((p) => (

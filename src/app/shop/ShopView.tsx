@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useApi } from "@/lib/useApi";
+import { LoadError } from "@/components/LoadError";
 import type { Filters, ProductList } from "@/lib/types";
 import { ProductCard, ProductGridSkeleton } from "@/components/ProductCard";
 import { categoryPath } from "@/lib/urls";
@@ -32,7 +33,7 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
   }
   if (fixedCategory) current.category = fixedCategory;
   const query = new URLSearchParams({ ...current, limit: "24" }).toString();
-  const { data, error, loading } = useApi<ProductList>(`/public/products?${query}`);
+  const { data, error, loading, reload } = useApi<ProductList>(`/public/products?${query}`);
   const { data: filters } = useApi<Filters>("/public/filters");
 
   // A chosen category has its own page; everything else stays in the query.
@@ -145,7 +146,7 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
         <aside className={`filters${filtersOpen ? " open" : ""}`} aria-label="Filters">
           {filters && filters.categories.length > 0 && (
             <div>
-              <h3>Category</h3>
+              <h2 className="filter-title">Category</h2>
               <div className="filter-list">
                 {filters.categories.map((c) => (
                   <button
@@ -164,7 +165,7 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
           )}
           {filters && filters.sizes.length > 0 && (
             <div>
-              <h3>Size in stock</h3>
+              <h2 className="filter-title">Size in stock</h2>
               <div className="filter-list">
                 {filters.sizes.map((s) => (
                   <button key={s} type="button" className="chip size-chip" aria-pressed={isOn("size", s)} onClick={() => toggle("size", s)}>
@@ -176,7 +177,7 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
           )}
           {filters && filters.tags.length > 0 && (
             <div>
-              <h3>Feature</h3>
+              <h2 className="filter-title">Feature</h2>
               <div className="filter-list">
                 {filters.tags.map((t) => (
                   <button key={t} type="button" className="chip" aria-pressed={isOn("tag", t)} onClick={() => toggle("tag", t)}>
@@ -190,7 +191,7 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
 
         <div>
           {loading && <ProductGridSkeleton />}
-          {error && <p className="notice">{error}</p>}
+          {error && <LoadError message={error} onRetry={reload} />}
           {data && data.items.length === 0 && (
             <div className="empty">
               <p>No products match these filters.</p>

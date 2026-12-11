@@ -1,4 +1,15 @@
+import type { Metadata } from "next";
 import { ProductStrip, CategoryList } from "./HomeSections";
+import { baseOpenGraph } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    ...baseOpenGraph,
+    title: "N.D. Footwear | Comfortable footwear in Gurugram",
+    description: "Shop comfortable footwear for men, women and kids from N.D. Footwear, Gurugram. Order online on WhatsApp, with local delivery.",
+  },
+};
 import { PosterCarousel } from "./PosterCarousel";
 
 export default function Home() {

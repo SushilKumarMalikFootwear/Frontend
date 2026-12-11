@@ -4,13 +4,14 @@
 // in the browser, so a page is never more out of date than the last build.
 import type { Filters, ProductCard, ProductDetail, ProductList } from "./types";
 import { slugify } from "./urls";
+import { fetchJsonWithRetry } from "./retry";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL as string;
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(API_URL + path);
-  if (!res.ok) throw new Error(`Build could not load ${path}: HTTP ${res.status}`);
-  return (await res.json()) as T;
+// Retries dropped connections and server errors (3 tries, 1 s then 2 s apart),
+// so one passing API hiccup does not fail the whole build. A 4xx fails at once.
+function get<T>(path: string): Promise<T> {
+  return fetchJsonWithRetry<T>(API_URL + path);
 }
 
 // Loaded once per build and shared by every page that needs them.

@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useApi } from "@/lib/useApi";
 import type { StoreInfo } from "@/lib/types";
 import { waLink } from "@/lib/format";
+import { LoadError } from "@/components/LoadError";
 
 export function StoresView() {
-  const { data, error, loading } = useApi<StoreInfo>("/public/store");
+  const { data, error, loading, reload } = useApi<StoreInfo>("/public/store");
   if (loading) return <p className="muted">Loading…</p>;
-  if (error || !data) return <p className="notice">{error}</p>;
+  if (error || !data) return <LoadError message={error || "Couldn't load our stores."} onRetry={reload} />;
   const phone = data.whatsapp.replace(/^91/, "");
   return (
     <div style={{ display: "grid", gap: 24 }}>
