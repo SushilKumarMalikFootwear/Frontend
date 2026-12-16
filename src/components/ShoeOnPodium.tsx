@@ -1,5 +1,40 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Podium } from "@/lib/types";
+
+// UploadThing serves SVG files as downloads (not as pictures), so a podium SVG
+// can't be shown straight from its link. It allows other sites to fetch it,
+// though: each podium is fetched once and shown from a data: address.
+const svgCache = new Map<string, Promise<string | null>>();
+function loadSvg(url: string): Promise<string | null> {
+  let loading = svgCache.get(url);
+  if (!loading) {
+    loading = fetch(url)
+      .then((r) => (r.ok ? r.text() : null))
+      .then((text) => (text && text.includes("<svg") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}` : null))
+      .catch(() => null);
+    svgCache.set(url, loading);
+  }
+  return loading;
+}
+
+/** The podium SVG as a data: address; undefined while loading, null if it failed. */
+function useSvg(url: string | null): string | null | undefined {
+  const [loaded, setLoaded] = useState<{ url: string; data: string | null } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    loadSvg(url).then((data) => {
+      if (live) setLoaded({ url, data });
+    });
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (!url) return null;
+  return loaded && loaded.url === url ? loaded.data : undefined;
+}
 
 // The shoe's built-in height on the CSS cylinder (used until a podium SVG is set up).
 const CSS_PODIUM_TOP = 3;
@@ -11,19 +46,25 @@ const CSS_PODIUM_TOP = 3;
 // podium.offset moves the shoe down (+) or up (-), in % of the photo's height.
 export function ShoeOnPodium({ src, alt, podium, lazy = false }: { src: string; alt: string; podium: Podium | true; lazy?: boolean }) {
   const p = podium === true ? { svg: null, color: null, offset: 0 } : podium; // older backend sent `true`
-  const top = (p.svg ? 0 : CSS_PODIUM_TOP) + (Number(p.offset) || 0);
+  const svg = useSvg(p.svg);
+  // A podium SVG that can't be loaded falls back to the CSS cylinder.
+  const useCss = !p.svg || svg === null;
+  const top = (useCss ? CSS_PODIUM_TOP : 0) + (Number(p.offset) || 0);
   return (
     <div className="podium-stage">
-      {p.svg ? (
-        <div className="podium-svg" aria-hidden="true">
-          <img src={p.svg} alt="" loading={lazy ? "lazy" : undefined} />
-          {p.color && (
-            <span
-              className="podium-tint"
-              style={{ backgroundColor: p.color, "--podium-mask": `url("${p.svg}")` } as CSSProperties}
-            />
-          )}
-        </div>
+      {!useCss ? (
+        // Nothing drawn for the moment the SVG is loading.
+        svg && (
+          <div className="podium-svg" aria-hidden="true">
+            <img src={svg} alt="" />
+            {p.color && (
+              <span
+                className="podium-tint"
+                style={{ backgroundColor: p.color, "--podium-mask": `url("${svg}")` } as CSSProperties}
+              />
+            )}
+          </div>
+        )
       ) : (
         <div className="podium" aria-hidden="true">
           <span className="podium-shadow" />
