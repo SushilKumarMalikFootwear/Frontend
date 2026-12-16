@@ -19,7 +19,7 @@ export function ProductCard({ product }: { product: Card }) {
         {!image ? (
           <ShoePlaceholder />
         ) : own?.podium ? (
-          <ShoeOnPodium src={image} alt={`${product.name} in ${own.color}`} lazy />
+          <ShoeOnPodium src={image} alt={`${product.name} in ${own.color}`} podium={own.podium} lazy />
         ) : (
           <img src={image} alt={`${product.name} in ${own?.color}`} loading="lazy" />
         )}

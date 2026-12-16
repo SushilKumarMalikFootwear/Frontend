@@ -1,7 +1,11 @@
 // Shapes returned by the backend's /public and /auth endpoints.
 
-// podium: a website photo (cut-out) to show on the podium; normal photos have none.
-export type Media = { type: "image" | "video"; url: string; podium?: boolean };
+// How to draw a website photo's podium. svg null: the built-in CSS cylinder.
+// color null: the SVG's own colours. offset: shoe height in % of the photo (+ is lower).
+export type Podium = { svg: string | null; color: string | null; offset: number };
+
+// podium: a website photo (cut-out) to show on a podium; normal photos have none.
+export type Media = { type: "image" | "video"; url: string; podium?: Podium | true | false };
 
 export type Size = {
   size: string;
@@ -54,7 +58,7 @@ type ProductBase = {
 export type ProductCard = ProductBase & {
   group_id: string;
   slug?: string;
-  colors: { id: string; slug?: string; color: string; image: string | null; podium?: boolean; in_stock: boolean }[];
+  colors: { id: string; slug?: string; color: string; image: string | null; podium?: Podium | true | false; in_stock: boolean }[];
 };
 
 // The whole article (all colours); selected_color is the colour that was opened.

@@ -175,7 +175,7 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
             ) : shown.type === "video" ? (
               <video src={shown.url} controls playsInline muted />
             ) : shown.podium ? (
-              <ShoeOnPodium src={shown.url} alt={`${name} in ${colour.color}`} />
+              <ShoeOnPodium src={shown.url} alt={`${name} in ${colour.color}`} podium={shown.podium} />
             ) : (
               <img src={shown.url} alt={`${name} in ${colour.color}`} />
             )}
@@ -194,7 +194,7 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
                   {m.type === "video" ? (
                     <span>▶</span>
                   ) : m.podium ? (
-                    <ShoeOnPodium src={m.url} alt="" lazy />
+                    <ShoeOnPodium src={m.url} alt="" podium={m.podium} lazy />
                   ) : (
                     <img src={m.url} alt="" />
                   )}
