@@ -3,6 +3,7 @@ import type { ProductCard as Card } from "@/lib/types";
 import { percentOff, priceLabel } from "@/lib/format";
 import { ShoePlaceholder } from "./Logo";
 import { CardAddButton } from "./CardAddButton";
+import { ShoeOnPodium } from "./ShoeOnPodium";
 import { productPath } from "@/lib/urls";
 
 export function ProductCard({ product }: { product: Card }) {
@@ -15,7 +16,13 @@ export function ProductCard({ product }: { product: Card }) {
   return (
     <article className={`card${product.in_stock ? "" : " card-out"}`}>
       <Link href={href} className="card-photo" aria-label={product.name}>
-        {image ? <img src={image} alt={`${product.name} in ${own?.color}`} loading="lazy" /> : <ShoePlaceholder />}
+        {!image ? (
+          <ShoePlaceholder />
+        ) : own?.podium ? (
+          <ShoeOnPodium src={image} alt={`${product.name} in ${own.color}`} lazy />
+        ) : (
+          <img src={image} alt={`${product.name} in ${own?.color}`} loading="lazy" />
+        )}
         {product.tags.length > 0 && (
           <span className="card-tags">
             {product.tags.slice(0, 2).map((t) => (

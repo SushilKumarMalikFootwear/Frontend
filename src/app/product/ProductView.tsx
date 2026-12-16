@@ -7,6 +7,7 @@ import type { Colour, ProductDetail, Size, StoreInfo } from "@/lib/types";
 import { percentOff, priceLabel, rupees, waLink } from "@/lib/format";
 import { addToCart, MAX_QTY } from "@/lib/store";
 import { ShoePlaceholder } from "@/components/Logo";
+import { ShoeOnPodium } from "@/components/ShoeOnPodium";
 import { categoryPath, productPath } from "@/lib/urls";
 import { productTitle } from "@/lib/seo";
 
@@ -173,6 +174,8 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
               <ShoePlaceholder />
             ) : shown.type === "video" ? (
               <video src={shown.url} controls playsInline muted />
+            ) : shown.podium ? (
+              <ShoeOnPodium src={shown.url} alt={`${name} in ${colour.color}`} />
             ) : (
               <img src={shown.url} alt={`${name} in ${colour.color}`} />
             )}
@@ -188,7 +191,13 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
                   aria-label={`Photo ${i + 1}`}
                   onClick={() => setMediaIndex(i)}
                 >
-                  {m.type === "video" ? <span>▶</span> : <img src={m.url} alt="" />}
+                  {m.type === "video" ? (
+                    <span>▶</span>
+                  ) : m.podium ? (
+                    <ShoeOnPodium src={m.url} alt="" lazy />
+                  ) : (
+                    <img src={m.url} alt="" />
+                  )}
                 </button>
               ))}
             </div>

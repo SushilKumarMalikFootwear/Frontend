@@ -1,6 +1,7 @@
 // Shapes returned by the backend's /public and /auth endpoints.
 
-export type Media = { type: "image" | "video"; url: string };
+// podium: a website photo (cut-out) to show on the podium; normal photos have none.
+export type Media = { type: "image" | "video"; url: string; podium?: boolean };
 
 export type Size = {
   size: string;
@@ -53,7 +54,7 @@ type ProductBase = {
 export type ProductCard = ProductBase & {
   group_id: string;
   slug?: string;
-  colors: { id: string; slug?: string; color: string; image: string | null; in_stock: boolean }[];
+  colors: { id: string; slug?: string; color: string; image: string | null; podium?: boolean; in_stock: boolean }[];
 };
 
 // The whole article (all colours); selected_color is the colour that was opened.
