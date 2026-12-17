@@ -72,7 +72,14 @@ export function ShoeOnPodium({ src, alt, podium, lazy = false }: { src: string; 
           <span className="podium-top" />
         </div>
       )}
-      <img className="podium-shoe" src={src} alt={alt} loading={lazy ? "lazy" : undefined} style={{ top: `${top}%` }} />
+      {/* The shoe waits for its podium, so it doesn't appear first and then get one. */}
+      <img
+        className="podium-shoe"
+        src={src}
+        alt={alt}
+        loading={lazy ? "lazy" : undefined}
+        style={{ top: `${top}%`, visibility: !useCss && !svg ? "hidden" : undefined }}
+      />
     </div>
   );
 }

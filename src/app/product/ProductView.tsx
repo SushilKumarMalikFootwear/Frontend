@@ -11,13 +11,30 @@ import { ShoeOnPodium } from "@/components/ShoeOnPodium";
 import { categoryPath, productPath } from "@/lib/urls";
 import { productTitle } from "@/lib/seo";
 
+// How long the photo area waits for live data before showing the built copy's photos.
+const PHOTO_WAIT_MS = 4000;
+
 /** A product's own page (/category/product/): shows the built copy at once, then live prices and stock. */
 export function ProductLive({ initial }: { initial: ProductDetail }) {
   const { data, error } = useApi<{ product: ProductDetail }>(`/public/products/${encodeURIComponent(initial.selected_color)}`);
   const { data: store } = useApi<StoreInfo>("/public/store");
+  // Photos may have changed since the build (e.g. a website photo added), so the
+  // photo area waits for live data instead of showing the old photo first.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), PHOTO_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
   if (error) return <NotFound message={error} />;
   const product = data?.product ?? initial;
-  return <Picker key={`${product.id}|${product.selected_color}`} product={product} whatsapp={store?.whatsapp || null} />;
+  return (
+    <Picker
+      key={`${product.id}|${product.selected_color}`}
+      product={product}
+      whatsapp={store?.whatsapp || null}
+      photosReady={Boolean(data) || waited}
+    />
+  );
 }
 
 /**
@@ -98,7 +115,7 @@ function NotFound({ message }: { message?: string }) {
   );
 }
 
-function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: string | null }) {
+function Picker({ product, whatsapp, photosReady = true }: { product: ProductDetail; whatsapp: string | null; photosReady?: boolean }) {
   const router = useRouter();
   // Open on the colour whose card was clicked.
   const [colourIndex, setColourIndex] = useState(() =>
@@ -170,7 +187,9 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
       <div className="product">
         <div className="gallery">
           <div className="gallery-main">
-            {!shown ? (
+            {!photosReady ? (
+              <span className="gallery-loading" aria-label="Loading photos" />
+            ) : !shown ? (
               <ShoePlaceholder />
             ) : shown.type === "video" ? (
               <video src={shown.url} controls playsInline muted />
@@ -180,7 +199,7 @@ function Picker({ product, whatsapp }: { product: ProductDetail; whatsapp: strin
               <img src={shown.url} alt={`${name} in ${colour.color}`} />
             )}
           </div>
-          {media.length > 1 && (
+          {photosReady && media.length > 1 && (
             <div className="thumbs">
               {media.map((m, i) => (
                 <button

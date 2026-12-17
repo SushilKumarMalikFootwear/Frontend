@@ -196,6 +196,9 @@ a.poster:focus-visible { outline-offset: 3px; }
 .sk-line { display: block; height: 12px; border-radius: 4px; background: #efe9dc; margin: 4px 0; }
 .sk-line.short { width: 50%; }
 @keyframes shimmer { to { background-position: -200% 0; } }
+/* Product photo area while the latest photos load. */
+.gallery-loading { position: absolute; inset: 0; background: linear-gradient(90deg, #efe9dc, #f7f3ea, #efe9dc); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+@media (prefers-reduced-motion: reduce) { .gallery-loading { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .skeleton .card-photo { animation: none; } .card-photo img { transition: none; } }
 
 /* ---- Shop page ---- */
