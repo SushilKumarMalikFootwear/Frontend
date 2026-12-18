@@ -1,6 +1,9 @@
 export function rupees(n: number | null | undefined): string {
   if (n === null || n === undefined) return "";
-  return "₹" + Number(n).toLocaleString("en-IN");
+  const v = Number(n);
+  // Whole rupees stay whole; any paise show as two digits so lines add up to the total.
+  const digits = Number.isInteger(v) ? 0 : 2;
+  return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function priceLabel(min: number | null, max: number | null): string {

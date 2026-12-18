@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ProductLive } from "../../product/ProductView";
 import { allCards, cardBySlugs, productDetail } from "@/lib/build-data";
 import { absoluteUrl, productPath, slugify } from "@/lib/urls";
-import { productDescription, productTitle } from "@/lib/seo";
+import { baseOpenGraph, productDescription, productTitle } from "@/lib/seo";
 import type { ProductDetail } from "@/lib/types";
 
 // One page per product colour, e.g. /child-sports-shoes/kats-supreme-18-purple/,
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/[category]/[produ
     title,
     description,
     alternates: { canonical: productPath({ category: product.category, slug: colour.slug, id: colour.id }) },
-    openGraph: { title, description, type: "website", images: image ? [{ url: image }] : undefined },
+    openGraph: { ...baseOpenGraph, title, description, images: image ? [{ url: image }] : baseOpenGraph.images },
   };
 }
 

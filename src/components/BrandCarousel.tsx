@@ -33,7 +33,8 @@ function BrandRun({ copy = false }: { copy?: boolean }) {
     <ul className={copy ? "brand-run brand-run-copy" : "brand-run"} aria-hidden={copy || undefined}>
       {BRANDS.map((b) => {
         const face = b.logo ? (
-          <img src={`/brands/${b.logo}`} alt={b.name} />
+          // Lazy: below the fold, and it stops React preloading all 20 logos.
+          <img src={`/brands/${b.logo}`} alt={b.name} loading="lazy" decoding="async" />
         ) : (
           <span>{b.name}</span>
         );

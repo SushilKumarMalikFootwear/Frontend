@@ -4,6 +4,7 @@ import { Header } from "@/components/Header";
 import { BrandCarousel } from "@/components/BrandCarousel";
 import { Footer } from "@/components/Footer";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
+import { baseOpenGraph } from "@/lib/seo";
 import "./globals.css";
 
 const display = Cormorant_Garamond({
@@ -29,9 +30,14 @@ export const metadata: Metadata = {
   },
   description:
     "Shop comfortable footwear for men, women and kids from N.D. Footwear, Gurugram. Order online on WhatsApp, with local delivery.",
+  // Preview image: public/og.png (see baseOpenGraph); product pages use their photo.
+  openGraph: baseOpenGraph,
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
+  // Lets env(safe-area-inset-*) work, so the phone buy bar clears the home indicator.
+  viewportFit: "cover",
   themeColor: "#ffffff",
 };
 

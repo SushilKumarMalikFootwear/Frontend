@@ -4,6 +4,7 @@ import { percentOff, priceLabel } from "@/lib/format";
 import { ShoePlaceholder } from "./Logo";
 import { CardAddButton } from "./CardAddButton";
 import { ShoeOnPodium } from "./ShoeOnPodium";
+import { SafeImg } from "./SafeImg";
 import { productPath } from "@/lib/urls";
 
 export function ProductCard({ product }: { product: Card }) {
@@ -21,7 +22,7 @@ export function ProductCard({ product }: { product: Card }) {
         ) : own?.podium ? (
           <ShoeOnPodium src={image} alt={`${product.name} in ${own.color}`} podium={own.podium} lazy />
         ) : (
-          <img src={image} alt={`${product.name} in ${own?.color}`} loading="lazy" />
+          <SafeImg src={image} alt={`${product.name} in ${own?.color}`} loading="lazy" />
         )}
         {product.tags.length > 0 && (
           <span className="card-tags">
