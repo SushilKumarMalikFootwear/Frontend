@@ -32,3 +32,13 @@ export function legacyProductPath(id: string): string {
 export function absoluteUrl(path: string): string {
   return new URL(path, process.env.NEXT_PUBLIC_SITE_URL).toString();
 }
+
+/** Address of a product list for one tag, used by the home page rows. */
+export function tagPath(tag: string, limit: number): string {
+  return `/public/products?tag=${encodeURIComponent(tag)}&limit=${limit}`;
+}
+
+/** The shop's product-list request; build-time data for category pages uses the same address. */
+export function listPath(filters: Record<string, string>): string {
+  return `/public/products?${new URLSearchParams({ ...filters, limit: "24" }).toString()}`;
+}

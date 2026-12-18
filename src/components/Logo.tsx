@@ -1,18 +1,11 @@
-// One-line N.D. Footwear logo, drawn as text in the brand serif so it stays
-// sharp at any size. `tone` picks gold for dark backgrounds or deep gold for light.
-export function Logo({ tone = "deep", height = 34 }: { tone?: "deep" | "gold"; height?: number }) {
+// N.D. Footwear wordmark: "N.D." in the heading face with "Footwear" beside it,
+// drawn as SVG text in currentColor so it follows the theme and stays sharp.
+export function Logo({ height = 28 }: { height?: number }) {
   return (
-    <svg
-      viewBox="0 0 420 80"
-      height={height}
-      width={(height * 420) / 80}
-      role="img"
-      aria-label="N.D. Footwear"
-      className={`logo logo-${tone}`}
-    >
-      <text x="0" y="60" className="logo-mark">N.D.</text>
-      <rect x="150" y="18" width="1.6" height="46" />
-      <text x="170" y="52" className="logo-word">FOOTWEAR</text>
+    <svg viewBox="0 0 236 40" height={height} width={(height * 236) / 40} role="img" aria-label="N.D. Footwear" className="logo">
+      <text x="0" y="31" className="logo-mark">N.D.</text>
+      <rect x="84" y="9" width="2" height="24" rx="1" className="logo-rule" />
+      <text x="98" y="29" className="logo-word">Footwear</text>
     </svg>
   );
 }

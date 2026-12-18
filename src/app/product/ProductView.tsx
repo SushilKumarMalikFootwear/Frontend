@@ -10,8 +10,10 @@ import { ShoePlaceholder } from "@/components/Logo";
 import { ShoeOnPodium } from "@/components/ShoeOnPodium";
 import { SafeImg } from "@/components/SafeImg";
 import { LoadError } from "@/components/LoadError";
-import { categoryPath, productPath } from "@/lib/urls";
+import { categoryPath, listPath, productPath } from "@/lib/urls";
+import { ProductRail } from "../HomeSections";
 import { productTitle } from "@/lib/seo";
+import { swatchBackground, swatchColours } from "@/lib/swatch";
 
 // How long the photo area waits for live data before showing the built copy's photos.
 const PHOTO_WAIT_MS = 4000;
@@ -109,12 +111,20 @@ function AgeGuide({ colour, selected }: { colour: Colour; selected: Size | null 
   );
 }
 
+function PerkIcon({ d }: { d: string }) {
+  return (
+    <svg className="perk-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
 function NotFound({ message }: { message?: string }) {
   return (
     <div className="empty section">
       <h1>Product not found</h1>
       <p>{message || "This product may have been removed."}</p>
-      <Link href="/shop/" className="btn">
+      <Link href="/shop/" className="btn btn-primary">
         Browse all footwear
       </Link>
     </div>
@@ -133,6 +143,7 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
   // Shown after "Choose a size" is tapped with no size picked.
   const [needSize, setNeedSize] = useState(false);
   const sizesRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
 
   const colour = product.colors[colourIndex];
   const name = colour.name || product.name;
@@ -140,7 +151,6 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
   const sameText = (a: string, b: string) => a.replace(/[^a-z0-9]/gi, "").toUpperCase() === b.replace(/[^a-z0-9]/gi, "").toUpperCase();
   const groupName = product.group_name && !sameText(product.group_name, name) ? product.group_name : "";
   const media = colour.media;
-  const shown = media[Math.min(mediaIndex, media.length - 1)];
   const selected = colour.sizes.find((s) => s.size === size && s.in_stock) || null;
   const price = selected ? selected.price : colour.price_min;
   // No size chosen: the cheapest size range's price and its own MRP.
@@ -157,6 +167,7 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
     const c = product.colors[i];
     window.history.replaceState(null, "", productPath({ category: product.category, slug: c.slug, id: c.id }));
     setMediaIndex(0);
+    trackRef.current?.scrollTo({ left: 0 });
     setSize(null);
     setNeedSize(false);
   }
@@ -185,32 +196,74 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
     router.push("/cart/");
   }
 
+  // The gallery is a strip to swipe; the counter and thumbnails follow it.
+  function onGalleryScroll() {
+    const el = trackRef.current;
+    if (!el) return;
+    setMediaIndex(Math.round(el.scrollLeft / (el.clientWidth || 1)));
+  }
+  function showMedia(i: number) {
+    const el = trackRef.current;
+    if (!el) return;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    el.scrollTo({ left: i * el.clientWidth, behavior });
+    setMediaIndex(i);
+  }
+
   const askText = `Hi, I'm interested in ${name} (${colour.color})${size ? `, size ${size}` : ""}.`;
 
   return (
     <>
-      <div className="breadcrumb">
+      <nav className="breadcrumb" aria-label="Breadcrumb">
         <Link href="/shop/">Shop</Link>
         {product.category && (
           <>
-            {" / "}
+            <span className="crumb-sep" aria-hidden="true">
+              ›
+            </span>
             <Link href={categoryPath(product.category)}>{product.category}</Link>
           </>
         )}
-      </div>
+      </nav>
       <div className="product">
         <div className="gallery">
-          <div className="gallery-main">
+          <div className="gallery-main tile">
             {!photosReady ? (
               <span className="gallery-loading" aria-label="Loading photos" />
-            ) : !shown ? (
+            ) : media.length === 0 ? (
               <ShoePlaceholder />
-            ) : shown.type === "video" ? (
-              <video src={shown.url} controls playsInline muted />
-            ) : shown.podium ? (
-              <ShoeOnPodium src={shown.url} alt={`${name} in ${colour.color}`} podium={shown.podium} />
             ) : (
-              <SafeImg src={shown.url} alt={`${name} in ${colour.color}`} />
+              <div className="gallery-track" ref={trackRef} onScroll={onGalleryScroll} aria-label={`Photos of ${name}`} tabIndex={0}>
+                {media.map((m, i) =>
+                  m.type === "video" ? (
+                    <video key={m.url} src={m.url} controls playsInline muted preload="metadata" />
+                  ) : m.podium ? (
+                    <div key={m.url} className="podium-slide">
+                      <ShoeOnPodium
+                        src={m.url}
+                        alt={i === 0 ? `${name} in ${colour.color}` : `${name} in ${colour.color}, photo ${i + 1}`}
+                        podium={m.podium}
+                        lazy={i > 0}
+                      />
+                    </div>
+                  ) : (
+                    <SafeImg
+                      key={m.url}
+                      src={m.url}
+                      alt={i === 0 ? `${name} in ${colour.color}` : `${name} in ${colour.color}, photo ${i + 1}`}
+                      loading={i === 0 ? "eager" : "lazy"}
+                      fetchPriority={i === 0 ? "high" : undefined}
+                      width={800}
+                      height={800}
+                    />
+                  ),
+                )}
+              </div>
+            )}
+            {photosReady && media.length > 1 && (
+              <span className="gallery-count" aria-hidden="true">
+                {Math.min(mediaIndex, media.length - 1) + 1} / {media.length}
+              </span>
             )}
           </div>
           {photosReady && media.length > 1 && (
@@ -221,15 +274,15 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
                   type="button"
                   className="thumb"
                   aria-pressed={i === mediaIndex}
-                  aria-label={`Photo ${i + 1}`}
-                  onClick={() => setMediaIndex(i)}
+                  aria-label={`Show photo ${i + 1} of ${media.length}`}
+                  onClick={() => showMedia(i)}
                 >
                   {m.type === "video" ? (
                     <span>▶</span>
                   ) : m.podium ? (
                     <ShoeOnPodium src={m.url} alt="" podium={m.podium} lazy />
                   ) : (
-                    <SafeImg src={m.url} alt="" fallback={<span />} />
+                    <SafeImg src={m.url} alt="" fallback={<span />} loading="lazy" />
                   )}
                 </button>
               ))}
@@ -238,19 +291,11 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
         </div>
 
         <div className="info">
-          {product.tags.length > 0 && (
-            <div className="tag-row">
-              {product.tags.map((t) => (
-                <span key={t} className={`tag${t === "New arrival" || t === "Top selling" ? " tag-auto" : ""}`}>
-                  {t}
-                </span>
-              ))}
-            </div>
-          )}
-          <div>
+          <div className="info-head">
+            {product.tags.length > 0 && <p className="info-tags">{product.tags.join(" · ")}</p>}
             <h1>{groupName || name}</h1>
-            {groupName && <p className="product-article">Article: {name}</p>}
-            <p className="muted">{product.category}</p>
+            {groupName && <p className="product-article">Article {name}</p>}
+            <p className="muted">{[product.brand, product.category].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="price">
             <b>{selected ? rupees(selected.price) : priceLabel(colour.price_min, colour.price_max)}</b>
@@ -263,22 +308,34 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
           {product.colors.length > 1 && (
             <div>
               <div className="option-label">
-                Colour: <strong>{colour.color}</strong>
+                <span>
+                  Colour: <strong>{colour.color}</strong>
+                </span>
               </div>
-              <div className="colours">
+              {/* Round swatches; a two-tone shoe is split diagonally. A name the table can't read shows the photo. */}
+              <div className="swatches">
                 {product.colors.map((c, i) => {
                   const img = c.media.find((m) => m.type === "image")?.url;
+                  const colours = swatchColours(c.color);
                   return (
                     <button
                       key={c.id}
                       type="button"
-                      className={`colour-btn${c.in_stock ? "" : " soldout"}`}
+                      className={`swatch${c.in_stock ? "" : " soldout"}`}
                       aria-pressed={i === colourIndex}
+                      aria-label={c.in_stock ? c.color : `${c.color}, sold out`}
+                      title={c.in_stock ? c.color : `${c.color} (sold out)`}
                       onClick={() => chooseColour(i)}
                     >
-                      {img ? <SafeImg src={img} alt="" fallback={<span className="dot" />} /> : <span className="dot" />}
-                      {c.color}
-                      {!c.in_stock && " (sold out)"}
+                      {colours ? (
+                        <span className="swatch-fill" style={{ background: swatchBackground(colours) }} />
+                      ) : img ? (
+                        <span className="swatch-fill swatch-photo">
+                          <SafeImg src={img} alt="" fallback={<span />} />
+                        </span>
+                      ) : (
+                        <span className="swatch-fill" />
+                      )}
                     </button>
                   );
                 })}
@@ -288,7 +345,12 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
 
           <div>
             <div className="option-label">
-              Size: <strong>{size || "choose one"}</strong>
+              <span>
+                Size: <strong>{size || "choose one"}</strong>
+              </span>
+              <Link href="/size-guide/" className="size-guide-link">
+                Size guide
+              </Link>
             </div>
             <div className="sizes" ref={sizesRef}>
               {colour.sizes.map((s) => (
@@ -318,21 +380,21 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
 
           {colour.in_stock ? (
             <>
-              <div>
-                <div className="option-label">Quantity</div>
-                <div className="qty">
-                  <button type="button" aria-label="Fewer" onClick={() => setQty((q) => Math.max(1, q - 1))}>
+              {/* Quantity and the buy button share one row, which sticks to the bottom on phones. */}
+              <div className="buy-bar">
+                <div className="qty" role="group" aria-label="Quantity">
+                  <button type="button" aria-label="Fewer" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}>
                     −
                   </button>
-                  <span aria-live="polite">{qty}</span>
-                  <button type="button" aria-label="More" onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}>
+                  <span aria-live="polite">
+                    <span className="sr-only">Quantity </span>
+                    {qty}
+                  </span>
+                  <button type="button" aria-label="More" disabled={qty >= MAX_QTY} onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}>
                     +
                   </button>
                 </div>
-              </div>
-              {/* Sticks to the bottom of the screen on phones (see .buy-bar). */}
-              <div className="buy-bar">
-                <button type="button" className="btn btn-gold" onClick={buy}>
+                <button type="button" className="btn btn-primary buy-btn" onClick={buy}>
                   {selected ? `Add to cart · ${rupees(selected.price * qty)}` : "Choose a size"}
                 </button>
               </div>
@@ -357,23 +419,42 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
             </a>
           )}
 
-          <div className="perks">
-            <div>
-              <b>Pay on confirmation</b> by UPI or cash. No online payment needed.
-            </div>
-            <div>
-              <b>Local delivery</b> in Gurugram, or parcel / Porter to other areas. From ₹30, based on distance.
-            </div>
-            <div>
-              <b>Exchange once</b> within 7 days for another size or product, if unused.{" "}
-              <Link href="/returns/">Returns &amp; exchange</Link>
-            </div>
-            <div>
-              <b>Try at our stores:</b> Home store and Sadar Bazar.
-            </div>
-          </div>
+          <ul className="perks">
+            <li>
+              <PerkIcon d="M3 7h18v10H3zM3 11h18M7 15h3" />
+              <span>
+                <b>Pay on confirmation</b> by UPI or cash. No online payment needed.
+              </span>
+            </li>
+            <li>
+              <PerkIcon d="M2 7h11v9H2zM13 10h4l3 3v3h-7zM6 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />
+              <span>
+                <b>Local delivery</b> in Gurugram, or parcel / Porter to other areas. From ₹30, based on distance.
+              </span>
+            </li>
+            <li>
+              <PerkIcon d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" />
+              <span>
+                <b>Exchange once</b> within 7 days for another size or product, if unused. <Link href="/returns/">Returns &amp; exchange</Link>
+              </span>
+            </li>
+            <li>
+              <PerkIcon d="M4 10l1.5-5h13L20 10M4 10v10h16V10M4 10h16M10 20v-5h4v5" />
+              <span>
+                <b>Try at our stores:</b> Home store and Sadar Bazar. <Link href="/stores/">Timings</Link>
+              </span>
+            </li>
+          </ul>
         </div>
       </div>
+      {product.category && (
+        <ProductRail
+          title={`More in ${product.category}`}
+          path={listPath({ category: product.category })}
+          href={categoryPath(product.category)}
+          skip={(p) => p.id === product.id || p.colors.some((c) => c.id === product.selected_color)}
+        />
+      )}
     </>
   );
 }

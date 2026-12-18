@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { ProductRail } from "../HomeSections";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { Order, ProductDetail, Size } from "@/lib/types";
@@ -53,13 +55,24 @@ export function CartView() {
 
   if (cart.length === 0) {
     return (
-      <div className="empty section">
-        <h1>Your cart is empty</h1>
-        <p>Pick a pair you like and it will show up here.</p>
-        <Link href="/shop/" className="btn btn-gold">
-          Shop footwear
-        </Link>
-      </div>
+      <>
+        <EmptyState
+          icon="bag"
+          title="Your cart is empty"
+          text="Pick a pair you like and it will show up here."
+          actions={
+            <>
+              <Link href="/shop/" className="btn btn-primary">
+                Shop footwear
+              </Link>
+              <Link href="/shop/?tag=New%20arrival" className="btn">
+                See new arrivals
+              </Link>
+            </>
+          }
+        />
+        <ProductRail title="New arrivals" tag="New arrival" />
+      </>
     );
   }
 
@@ -71,13 +84,20 @@ export function CartView() {
 
   function askForSizes() {
     setTriedOrder(true);
-    document.querySelector<HTMLSelectElement>("select[data-unsized]")?.focus();
+    document.querySelector<HTMLButtonElement>("[data-unsized] button:not(:disabled)")?.focus();
   }
 
   return (
     <div className="cart-layout">
-      <section>
-        <h1 style={{ marginBottom: 16 }}>Your cart</h1>
+      <section aria-labelledby="cart-title">
+        <div className="cart-head">
+          <h1 id="cart-title" className="cart-title">
+            Your cart <span className="muted">({cart.reduce((n, i) => n + i.quantity, 0)})</span>
+          </h1>
+          <Link href="/shop/" className="cart-continue">
+            Continue shopping
+          </Link>
+        </div>
         <div className="cart-items">
           {cart.map((item) => {
             const key = lineKey(item);
@@ -86,41 +106,47 @@ export function CartView() {
             return (
               <div key={key} className={`cart-item${gone ? " unavailable" : ""}${!item.size && triedOrder ? " needs-size" : ""}`}>
                 {/* The old address works for every product and moves to its own page when there is one. */}
-                <Link href={legacyProductPath(item.group_id)} className="thumb-img">
-                  {item.image ? <SafeImg src={item.image} alt={item.name} /> : <ShoePlaceholder />}
+                <Link href={legacyProductPath(item.group_id)} className="tile cart-thumb" aria-label={item.name}>
+                  {item.image ? <SafeImg src={item.image} alt="" width={160} height={160} /> : <ShoePlaceholder />}
                 </Link>
-                <div>
-                  <h3>{item.name}</h3>
+                <div className="cart-main">
+                  <h2 className="cart-name">{item.name}</h2>
                   <div className="meta">
                     {item.color} · {item.size ? `${rupees(item.price)} each` : "Choose a size to see the price"}
                   </div>
-                  <label className="size-pick">
-                    <span>Size</span>
-                    <select
-                      value={item.size ? `${item.sku}|${item.size}` : ""}
-                      onChange={(e) => {
-                        const s = sizes.find((x) => `${x.sku}|${x.size}` === e.target.value);
-                        if (s) chooseSize(key, s);
-                      }}
-                      aria-invalid={!item.size && triedOrder}
-                      data-unsized={item.size ? undefined : ""}
-                    >
-                      {!item.size && <option value="">Choose size</option>}
-                      {/* Keep the current size listed even before the live sizes load. */}
+                  {/* Size buttons, like the product page. The current size stays listed before the live sizes load. */}
+                  <div
+                    className="cart-sizes"
+                    role="group"
+                    aria-label={`Size for ${item.name}`}
+                    aria-invalid={!item.size && triedOrder ? true : undefined}
+                    data-unsized={item.size ? undefined : ""}
+                  >
+                    <span className="cart-sizes-label">{item.size ? "Size" : "Choose a size"}</span>
+                    <div className="cart-size-row">
                       {item.size && !sizes.some((s) => s.sku === item.sku && s.size === item.size) && (
-                        <option value={`${item.sku}|${item.size}`}>{item.size}</option>
+                        <button type="button" className="cart-size" aria-pressed="true">
+                          {item.size}
+                        </button>
                       )}
                       {sizes.map((s) => (
-                        <option key={`${s.sku}|${s.size}`} value={`${s.sku}|${s.size}`} disabled={!s.in_stock}>
+                        <button
+                          key={`${s.sku}|${s.size}`}
+                          type="button"
+                          className="cart-size"
+                          aria-pressed={s.sku === item.sku && s.size === item.size}
+                          disabled={!s.in_stock}
+                          aria-label={s.in_stock ? `Size ${s.size}` : `Size ${s.size}, sold out`}
+                          onClick={() => chooseSize(key, s)}
+                        >
                           {s.size}
-                          {s.in_stock ? "" : " (sold out)"}
-                        </option>
+                        </button>
                       ))}
-                    </select>
-                  </label>
-                  {gone && <div className="out-flag" style={{ fontSize: ".85rem" }}>No longer in stock. Please remove it.</div>}
+                    </div>
+                  </div>
+                  {gone && <p className="cart-gone">No longer in stock. Remove it to order the rest.</p>}
                 </div>
-                <div className="right">
+                <div className="cart-side">
                   <div className="qty">
                     <button type="button" aria-label="Fewer" onClick={() => setQuantity(key, item.quantity - 1)}>
                       −
@@ -135,11 +161,29 @@ export function CartView() {
                       +
                     </button>
                   </div>
-                  <b style={{ fontVariantNumeric: "tabular-nums" }}>{item.size ? rupees(item.price * item.quantity) : ""}</b>
-                  <button type="button" className="link-btn" onClick={() => removeFromCart(key)}>
-                    Remove
-                  </button>
+                  <b className="cart-line-total">{item.size ? rupees(item.price * item.quantity) : ""}</b>
                 </div>
+                <button
+                  type="button"
+                  className="cart-remove"
+                  onClick={() => removeFromCart(key)}
+                  aria-label={`Remove ${item.name} from cart`}
+                  title="Remove"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                  </svg>
+                </button>
               </div>
             );
           })}
@@ -159,6 +203,44 @@ export function CartView() {
         }}
         onUnavailable={(keys) => setUnavailable(new Set(keys))}
       />
+      <CheckoutBar total={total} />
+    </div>
+  );
+}
+
+/**
+ * Phones: the delivery form sits under the cart, so a bar at the bottom shows
+ * the total and jumps to it. It hides once the form is on screen.
+ */
+function CheckoutBar({ total }: { total: number }) {
+  const [formVisible, setFormVisible] = useState(true);
+  useEffect(() => {
+    const form = document.getElementById("checkout");
+    if (!form) return;
+    const observer = new IntersectionObserver(([entry]) => setFormVisible(entry.isIntersecting), { threshold: 0.05 });
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, []);
+  if (formVisible) return null;
+  return (
+    <div className="checkout-bar">
+      <span>
+        <span className="muted small">Total</span>
+        <b>{rupees(total)}</b>
+      </span>
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={() => {
+          const form = document.getElementById("checkout");
+          form?.scrollIntoView({
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          });
+          document.getElementById("name")?.focus({ preventScroll: true });
+        }}
+      >
+        Checkout
+      </button>
     </div>
   );
 }
@@ -178,9 +260,9 @@ function useRefreshPrices(
       groupIds.split(",").map((id) =>
         api<{ product: ProductDetail }>(`/public/products/${encodeURIComponent(id)}`).then(
           (r) => r.product,
-          () => null
-        )
-      )
+          () => null,
+        ),
+      ),
     ).then((products) => {
       if (cancelled) return;
       const sizes = new Map<string, { price: number; mrp: number | null; in_stock: boolean }>();
@@ -319,7 +401,13 @@ function Checkout({
         body: {
           name: form.name,
           phone: form.phone,
-          address: { line1: form.line1, line2: form.line2, landmark: form.landmark, city: form.city, pincode: form.pincode },
+          address: {
+            line1: form.line1,
+            line2: form.line2,
+            landmark: form.landmark,
+            city: form.city,
+            pincode: form.pincode,
+          },
           note: form.note,
           website: form.website,
           items: cart.map((i) => ({ sku: i.sku, size: i.size, quantity: i.quantity })),
@@ -339,11 +427,18 @@ function Checkout({
   }
 
   return (
-    <aside className="panel">
-      <h2>Delivery details</h2>
-      <p className="step-cue">Step 1 of 2: place the order. Step 2: send it to us on WhatsApp.</p>
+    <aside className="panel checkout" id="checkout" aria-labelledby="checkout-title">
+      <ol className="steps" aria-label="How ordering works">
+        <li aria-current="step">
+          <span>1</span> Place order
+        </li>
+        <li>
+          <span>2</span> Send it on WhatsApp
+        </li>
+      </ol>
+      <h2 id="checkout-title">Delivery details</h2>
       {!user && (
-        <p className="muted" style={{ fontSize: ".9rem" }}>
+        <p className="muted small">
           No account needed. <Link href="/login/?next=/cart/">Log in</Link> to save your address and see past orders.
         </p>
       )}
@@ -357,7 +452,7 @@ function Checkout({
           <label htmlFor="phone">Mobile number</label>
           <input {...checked("phone")} required type="tel" inputMode="tel" autoComplete="tel-national" placeholder="10-digit mobile" />
           {fieldMessage("phone")}
-          <span className="hint">We&apos;ll call or WhatsApp you on this number to confirm.</span>
+          <span className="hint">Why we ask: we call or WhatsApp you on this number to confirm the order.</span>
         </div>
         <div className="field">
           <label htmlFor="line1">House no., street, area</label>
@@ -382,7 +477,14 @@ function Checkout({
         </div>
         <div className="field">
           <label htmlFor="note">Note for us (optional)</label>
-          <textarea id="note" rows={2} maxLength={300} value={form.note} onChange={set("note")} placeholder="e.g. call before delivery" />
+          <textarea
+            id="note"
+            rows={2}
+            maxLength={300}
+            value={form.note}
+            onChange={set("note")}
+            placeholder="Call before delivery"
+          />
         </div>
         <div className="hp" aria-hidden="true">
           <label htmlFor="website">Leave this empty</label>
@@ -396,7 +498,7 @@ function Checkout({
             </span>
             <span>{rupees(total)}</span>
           </div>
-          <div className="muted" style={{ fontSize: ".85rem" }}>
+          <div className="muted small">
             <span>Delivery</span>
             <span>From ₹30, confirmed on call</span>
           </div>
@@ -411,14 +513,27 @@ function Checkout({
             Choose a size for {noSize === 1 ? "1 item" : `${noSize} items`} in your cart to place the order.
           </p>
         )}
-        {error && <p className="notice" role="alert">{error}</p>}
-        <button type="submit" className="btn btn-gold btn-block" disabled={busy || blocked}>
-          {busy ? "Placing order…" : canRetry && !blocked ? "Try again" : "Place order"}
+        {error && (
+          <p className="notice" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          className="btn btn-primary btn-block place-order"
+          disabled={busy || blocked}
+          aria-busy={busy}
+        >
+          {busy
+            ? "Placing order…"
+            : canRetry && !blocked
+              ? "Try again"
+              : total > 0
+                ? `Place order · ${rupees(total)}`
+                : "Place order"}
         </button>
-        <p className="muted" style={{ fontSize: ".82rem", textAlign: "center" }}>
-          No payment now. We confirm your order, then you pay by UPI or cash.
-        </p>
-        <p className="muted" style={{ fontSize: ".82rem", textAlign: "center" }}>
+        <p className="muted small center">No payment now. We confirm your order, then you pay by UPI or cash.</p>
+        <p className="muted small center">
           Delivery charges start at ₹30 and depend on your distance from our store. Returns only for unused products
           with a manufacturing defect; one exchange within 7 days on unused products in the original box.{" "}
           <Link href="/returns/">Delivery, returns &amp; exchange</Link>
@@ -431,24 +546,34 @@ function Checkout({
 function Success({ placed }: { placed: Placed }) {
   const { order, whatsapp_url } = placed;
   return (
-    <div className="success">
-      <div className="eyebrow">Order placed</div>
-      <div className="order-no">{order.order_no}</div>
-      <h1 style={{ fontSize: "clamp(1.6rem,4vw,2.2rem)" }}>One last step: send it to us on WhatsApp</h1>
-      <p className="muted" style={{ maxWidth: "48ch" }}>
-        Tap the button below. WhatsApp opens with your order already written. Just press send, and we&apos;ll confirm
-        availability, delivery and payment with you.
+    <div className="success enter">
+      <ol className="steps" aria-label="How ordering works">
+        <li className="done">
+          <span aria-hidden="true">✓</span> Order placed
+        </li>
+        <li aria-current="step">
+          <span>2</span> Send it on WhatsApp
+        </li>
+      </ol>
+      <p className="order-no">
+        <span className="muted">Order number</span>
+        <b>{order.order_no}</b>
       </p>
-      <a href={whatsapp_url} target="_blank" rel="noopener noreferrer" className="btn btn-wa" style={{ fontSize: "1.05rem", padding: "14px 28px" }}>
+      <h1>One last step: send it to us on WhatsApp</h1>
+      <p className="muted success-lead">
+        WhatsApp opens with your order already written. Press send, and we&apos;ll confirm availability, delivery and
+        payment with you.
+      </p>
+      <a href={whatsapp_url} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-wa-send">
         Send order on WhatsApp
       </a>
-      <div className="panel" style={{ width: "100%", textAlign: "left" }}>
+      <div className="panel receipt">
         {order.items.map((it) => (
-          <div key={`${it.footwear_id}|${it.size}`} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+          <div key={`${it.footwear_id}|${it.size}`} className="receipt-row">
             <span>
               {it.name} · {it.color} · Size {it.size} × {it.quantity}
             </span>
-            <span style={{ fontVariantNumeric: "tabular-nums" }}>{rupees(it.price * it.quantity)}</span>
+            <span className="num">{rupees(it.price * it.quantity)}</span>
           </div>
         ))}
         <div className="totals">
@@ -458,7 +583,7 @@ function Success({ placed }: { placed: Placed }) {
           </div>
         </div>
       </div>
-      <Link href="/shop/" className="link-btn">
+      <Link href="/shop/" className="btn btn-quiet">
         Continue shopping
       </Link>
     </div>

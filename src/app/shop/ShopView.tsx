@@ -1,12 +1,14 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useApi } from "@/lib/useApi";
 import { LoadError } from "@/components/LoadError";
+import { SortMenu } from "@/components/SortMenu";
 import type { Filters, ProductList } from "@/lib/types";
 import { ProductCard, ProductGridSkeleton } from "@/components/ProductCard";
-import { categoryPath } from "@/lib/urls";
+import { categoryPath, listPath } from "@/lib/urls";
+import { activeChips, groupCategories } from "@/lib/filters";
 
 const SORTS = [
   { value: "featured", label: "Newest first" },
@@ -21,10 +23,16 @@ const KEYS = ["category", "age", "tag", "size", "q", "sort", "page"] as const;
  * Product list with filters. On a category page (/child-sports-shoes/) the
  * category is fixed by the address and the page itself shows the heading.
  */
-export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
+export function ShopView({
+  fixedCategory,
+  initial,
+  initialFilters,
+}: { fixedCategory?: string; initial?: ProductList; initialFilters?: Filters } = {}) {
   const params = useSearchParams();
   const router = useRouter();
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  // On phones the filters open as a sheet (a modal <dialog>: focus stays in it,
+  // Esc closes it, focus returns to the Filter button). Wide screens show it as a column.
+  const sheet = useRef<HTMLDialogElement>(null);
 
   const current: Record<string, string> = {};
   for (const k of KEYS) {
@@ -32,9 +40,10 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
     if (v) current[k] = v;
   }
   if (fixedCategory) current.category = fixedCategory;
-  const query = new URLSearchParams({ ...current, limit: "24" }).toString();
-  const { data, error, loading, reload } = useApi<ProductList>(`/public/products?${query}`);
-  const { data: filters } = useApi<Filters>("/public/filters");
+  // Built data only fits the unfiltered category page.
+  const unfiltered = Object.keys(current).length === (fixedCategory ? 1 : 0);
+  const { data, error, loading, reload } = useApi<ProductList>(listPath(current), { initial: unfiltered ? initial : undefined });
+  const { data: filters } = useApi<Filters>("/public/filters", { initial: initialFilters });
 
   // A chosen category has its own page; everything else stays in the query.
   function addressFor(next: URLSearchParams): string {
@@ -52,7 +61,30 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
       else next.delete(k);
     }
     if (!("page" in changes)) next.delete("page");
-    router.push(addressFor(next), { scroll: !("page" in changes) ? false : true });
+    // While the sheet is open each tap replaces the address, so Back leaves the
+    // filters instead of undoing one tap at a time.
+    const inSheet = !!sheet.current?.open && !window.matchMedia("(min-width: 1024px)").matches;
+    if (inSheet) router.replace(addressFor(next), { scroll: false });
+    else router.push(addressFor(next), { scroll: "page" in changes });
+  }
+
+  // Phone Back closes the sheet. Older iPhones (before iOS 15.4) have no showModal, so it opens as a plain panel.
+  useEffect(() => {
+    const close = () => sheet.current?.open && sheet.current.close();
+    window.addEventListener("popstate", close);
+    return () => window.removeEventListener("popstate", close);
+  }, []);
+  function openSheet() {
+    const el = sheet.current;
+    if (!el) return;
+    if (typeof el.showModal === "function") el.showModal();
+    else el.setAttribute("open", "");
+  }
+  function closeSheet() {
+    const el = sheet.current;
+    if (!el) return;
+    if (typeof el.close === "function") el.close();
+    else el.removeAttribute("open");
   }
 
   // Old links like /shop/?category=School%20Shoes move to the category's own page.
@@ -74,7 +106,8 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
     ? `Results for “${current.q}”`
     : current.tag || current.category || "All footwear";
   const page = Number(current.page || 1);
-  const activeCount = ["category", "age", "tag", "size", "q"].filter((k) => current[k]).length;
+  const chips = activeChips(params, fixedCategory, filters?.ages);
+  const clearAll = () => update({ category: fixedCategory ?? null, tag: null, age: null, size: null, q: null });
   // The age filter shows once a children's category is chosen.
   const childCategory =
     !!current.category && !!filters?.age_categories?.some((c) => c.toLowerCase() === current.category.toLowerCase());
@@ -88,47 +121,62 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
   })();
   const showAges = categoryAges.length > 0 && (childCategory || !!current.age);
 
+  const group = (title: string, children: React.ReactNode, className = "") => (
+    <fieldset className={`filter-group ${className}`}>
+      <legend>{title}</legend>
+      {children}
+    </fieldset>
+  );
+  // While a new count loads, the sheet button keeps showing the last one.
+  const [lastTotal, setLastTotal] = useState<number | null>(data?.total ?? null);
+  if (data && data.total !== lastTotal) setLastTotal(data.total);
+  const countText = data ? `${data.total} ${data.total === 1 ? "product" : "products"}` : "\u00a0";
+  const categoryGroups = groupCategories(filters?.categories || []);
+
   return (
     <>
-      <div className="shop-top">
-        <div>
-          {!fixedCategory && (
-            <h1 style={{ fontSize: "clamp(1.8rem,4vw,2.4rem)" }}>{heading}</h1>
-          )}
-          {data && (
-            <p className="muted">
-              {data.total} {data.total === 1 ? "product" : "products"}
-            </p>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          {/* At the top so it is seen without scrolling the filter panel. */}
-          {activeCount > 0 && (
-            <button type="button" className="btn clear-filters" onClick={() => router.push("/shop/")}>
-              Clear all filters ✕
-            </button>
-          )}
-          <button type="button" className="btn filter-toggle" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
-            Filters{activeCount ? ` (${activeCount})` : ""}
-          </button>
-          <select
-            id="sort"
-            aria-label="Sort products"
-            value={current.sort || "featured"}
-            onChange={(e) => update({ sort: e.target.value === "featured" ? null : e.target.value })}
-          >
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="shop-head">
+        {!fixedCategory && <h1>{heading}</h1>}
+        {/* Phones: the count sits under the heading; wide screens show it in the bar. */}
+        <p className="muted shop-count-phone" aria-live="polite">{countText}</p>
       </div>
+
+      <div className="shop-bar">
+        <button type="button" className="btn filter-open" onClick={openSheet}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M7 12h10M10 17h4" />
+          </svg>
+          Filter{chips.length ? ` (${chips.length})` : ""}
+        </button>
+        <p className="shop-count muted" aria-live="polite">
+          {countText}
+        </p>
+        <SortMenu
+          options={SORTS}
+          value={current.sort || "featured"}
+          onChange={(v) => update({ sort: v === "featured" ? null : v })}
+        />
+      </div>
+
+      {chips.length > 0 && (
+        <div className="chip-row">
+          {chips.map((c) => (
+            <button key={c.key} type="button" className="chip chip-on" onClick={() => update({ [c.key]: null })} aria-label={`Remove filter: ${c.label}`}>
+              {c.label}
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          ))}
+          <button type="button" className="link-btn" onClick={clearAll}>
+            Clear all
+          </button>
+        </div>
+      )}
 
       {showAges && (
         <div className="age-bar" role="group" aria-label="Child's age">
-          <span>Child&apos;s age</span>
+          <span className="age-label">Child&apos;s age</span>
           <div className="filter-list">
             {categoryAges.map((a) => (
               <button key={a.id} type="button" className="chip" aria-pressed={isOn("age", a.id)} onClick={() => toggle("age", a.id)}>
@@ -143,68 +191,97 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
       )}
 
       <div className="shop-layout">
-        <aside className={`filters${filtersOpen ? " open" : ""}`} aria-label="Filters">
-          {filters && filters.categories.length > 0 && (
-            <div>
-              <h2 className="filter-title">Category</h2>
-              <div className="filter-list">
-                {filters.categories.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className="chip"
-                    aria-pressed={isOn("category", c)}
-                    // A new category starts without an age choice.
-                    onClick={() => update({ category: isOn("category", c) ? null : c, age: null })}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
+        <dialog ref={sheet} className="filters" aria-labelledby="filters-title" onClick={(e) => e.target === sheet.current && closeSheet()}>
+          <div className="filters-inner">
+            <div className="filters-head">
+              <h2 id="filters-title">Filter</h2>
+              <button type="button" className="icon-btn filters-close" aria-label="Close filters" onClick={() => closeSheet()}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
             </div>
-          )}
-          {filters && filters.sizes.length > 0 && (
-            <div>
-              <h2 className="filter-title">Size in stock</h2>
-              <div className="filter-list">
-                {filters.sizes.map((s) => (
-                  <button key={s} type="button" className="chip size-chip" aria-pressed={isOn("size", s)} onClick={() => toggle("size", s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
+            {filters &&
+              filters.sizes.length > 0 &&
+              group(
+                "Size in stock",
+                <div className="size-grid">
+                  {filters.sizes.map((sz) => (
+                    <button key={sz} type="button" className="size-opt" aria-pressed={isOn("size", sz)} onClick={() => toggle("size", sz)}>
+                      {sz}
+                    </button>
+                  ))}
+                </div>,
+              )}
+            {filters &&
+              filters.tags.length > 0 &&
+              group(
+                "Show only",
+                <div className="filter-list">
+                  {filters.tags.map((t) => (
+                    <button key={t} type="button" className="chip" aria-pressed={isOn("tag", t)} onClick={() => toggle("tag", t)}>
+                      {t}
+                    </button>
+                  ))}
+                </div>,
+              )}
+            {categoryGroups.length > 0 &&
+              group(
+                "Category",
+                categoryGroups.map((g) => (
+                  <div key={g.label} className="cat-group">
+                    <h3 className="cat-group-title">{g.label}</h3>
+                    <ul className="cat-options">
+                      {g.items.map((c) => (
+                        <li key={c.value}>
+                          <button
+                            type="button"
+                            className="cat-opt"
+                            aria-pressed={isOn("category", c.value)}
+                            aria-label={c.value}
+                            // A new category starts without an age choice.
+                            onClick={() => update({ category: isOn("category", c.value) ? null : c.value, age: null })}
+                          >
+                            <span className="cat-check" aria-hidden="true" />
+                            {c.label}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )),
+                "filter-cats",
+              )}
+            <div className="filters-foot">
+              <button type="button" className="btn" onClick={clearAll} disabled={chips.length === 0}>
+                Clear all
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => closeSheet()}>
+                {lastTotal !== null
+                  ? `Show ${lastTotal} ${lastTotal === 1 ? "product" : "products"}`
+                  : "Show products"}
+              </button>
             </div>
-          )}
-          {filters && filters.tags.length > 0 && (
-            <div>
-              <h2 className="filter-title">Feature</h2>
-              <div className="filter-list">
-                {filters.tags.map((t) => (
-                  <button key={t} type="button" className="chip" aria-pressed={isOn("tag", t)} onClick={() => toggle("tag", t)}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </aside>
+          </div>
+        </dialog>
 
-        <div>
-          {loading && <ProductGridSkeleton />}
+        <div className="shop-results">
+          {loading && !data && <ProductGridSkeleton />}
           {error && <LoadError message={error} onRetry={reload} />}
           {data && data.items.length === 0 && (
             <div className="empty">
-              <p>No products match these filters.</p>
-              <button type="button" className="btn" onClick={() => router.push("/shop/")}>
-                See all footwear
+              <h2>No shoes match these filters</h2>
+              <p className="muted">Remove a filter, or start again with everything.</p>
+              <button type="button" className="btn btn-primary" onClick={clearAll}>
+                Clear filters
               </button>
             </div>
           )}
           {data && data.items.length > 0 && (
             <>
               <div className="grid">
-                {data.items.map((p) => (
-                  <ProductCard key={p.id} product={p} />
+                {data.items.map((p, i) => (
+                  <ProductCard key={p.id} product={p} eager={i < 4} />
                 ))}
               </div>
               {data.pages > 1 && (
@@ -212,7 +289,7 @@ export function ShopView({ fixedCategory }: { fixedCategory?: string } = {}) {
                   <button type="button" className="btn" disabled={page <= 1} onClick={() => update({ page: String(page - 1) })}>
                     Previous
                   </button>
-                  <span className="chip" aria-current="page">
+                  <span className="pager-now" aria-current="page">
                     Page {page} of {data.pages}
                   </span>
                   <button type="button" className="btn" disabled={page >= data.pages} onClick={() => update({ page: String(page + 1) })}>

@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import type { User } from "@/lib/types";
 import { logIn } from "@/lib/store";
+import { safeNext } from "@/lib/redirect";
 
 type Step = "login" | "signup" | "verify" | "admin-code" | "forgot" | "reset";
 type LoginResult = { token?: string; user?: User; otp_required?: boolean };
@@ -15,14 +16,32 @@ export function LoginView() {
   const [step, setStep] = useState<Step>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // A small sideways shake says "that didn't work" without moving focus or clearing what was typed.
+  function shake() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    panelRef.current?.animate(
+      [
+        { translate: "0" },
+        { translate: "-8px" },
+        { translate: "6px" },
+        { translate: "-4px" },
+        { translate: "2px" },
+        { translate: "0" },
+      ],
+      { duration: 360, easing: "ease-out" },
+    );
+  }
 
   // Only allow going back to pages on this site.
-  const destination = next && next.startsWith("/") && !next.startsWith("//") ? next : "/account/";
+  const destination = typeof window === "undefined" ? "/account/" : safeNext(next, window.location.origin);
 
   function go(s: Step, message: string | null = null) {
     setStep(s);
@@ -42,6 +61,7 @@ export function LoginView() {
         go("verify", "Your email isn't verified yet. We sent you a new code.");
       } else {
         setError(e.message);
+        shake();
       }
     } finally {
       setBusy(false);
@@ -93,8 +113,8 @@ export function LoginView() {
 
   const codeStep = step === "verify" || step === "admin-code" || step === "reset";
   const titles: Record<Step, string> = {
-    login: "Log in",
-    signup: "Create an account",
+    login: "Welcome back",
+    signup: "Create your account",
     verify: "Verify your email",
     "admin-code": "Enter your login code",
     forgot: "Forgot password",
@@ -111,7 +131,7 @@ export function LoginView() {
 
   return (
     <div className="auth-box">
-      <div className="panel">
+      <div className="panel" ref={panelRef}>
         {(step === "login" || step === "signup") && (
           <div className="tabs" role="tablist">
             <button type="button" role="tab" aria-selected={step === "login"} onClick={() => go("login")}>
@@ -122,25 +142,40 @@ export function LoginView() {
             </button>
           </div>
         )}
-        <h1 style={{ fontSize: "2rem" }}>{titles[step]}</h1>
-        {step === "signup" && (
-          <p className="muted" style={{ fontSize: ".9rem" }}>
-            An account saves your address and shows your past orders. You can also order without one.
-          </p>
-        )}
+        <div className="auth-head">
+          <h1 className="auth-title">{titles[step]}</h1>
+          {step === "login" && <p className="muted">Log in to see your orders and use your saved address.</p>}
+          {step === "signup" && <p className="muted">Takes a minute. We email you a code to confirm it&apos;s you.</p>}
+          {step === "forgot" && (
+            <p className="muted">Enter your email and we&apos;ll send you a code to set a new password.</p>
+          )}
+        </div>
         {info && <p className="notice notice-ok">{info}</p>}
 
         <form className="form" onSubmit={submit}>
           {(step === "login" || step === "signup" || step === "forgot") && (
             <div className="field">
               <label htmlFor="email">Email</label>
-              <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
           )}
           {step === "signup" && (
             <div className="field">
               <label htmlFor="name">Your name</label>
-              <input id="name" autoComplete="name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+              <input
+                id="name"
+                autoComplete="name"
+                maxLength={60}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
           )}
           {codeStep && (
@@ -161,38 +196,71 @@ export function LoginView() {
           )}
           {(step === "login" || step === "signup" || step === "reset") && (
             <div className="field">
-              <label htmlFor="password">{step === "reset" ? "New password" : "Password"}</label>
-              <input
-                id="password"
-                type="password"
-                required
-                minLength={step === "login" ? 1 : 8}
-                autoComplete={step === "login" ? "current-password" : "new-password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="label-row">
+                <label htmlFor="password">{step === "reset" ? "New password" : "Password"}</label>
+                {step === "login" && (
+                  <button type="button" className="link-btn label-link" onClick={() => go("forgot")}>
+                    Forgot password?
+                  </button>
+                )}
+              </div>
+              <div className="password-wrap">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={step === "login" ? 1 : 8}
+                  autoComplete={step === "login" ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {showPassword && <path d="M4 4l16 16" />}
+                  </svg>
+                </button>
+              </div>
               {step !== "login" && <span className="hint">At least 8 characters.</span>}
             </div>
           )}
 
-          {error && <p className="notice" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-gold btn-block" disabled={busy}>
+          {error && (
+            <p className="notice" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
             {busy ? "Please wait…" : buttons[step]}
           </button>
         </form>
 
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", fontSize: ".9rem" }}>
-          {step === "login" && (
-            <button type="button" className="link-btn" onClick={() => go("forgot")}>
-              Forgot password?
-            </button>
-          )}
+        <div className="auth-links">
           {codeStep && (
             <button
               type="button"
               className="link-btn"
               disabled={busy}
-              onClick={() => resend(step === "verify" ? "VERIFY_EMAIL" : step === "reset" ? "RESET_PASSWORD" : "ADMIN_LOGIN")}
+              onClick={() =>
+                resend(step === "verify" ? "VERIFY_EMAIL" : step === "reset" ? "RESET_PASSWORD" : "ADMIN_LOGIN")
+              }
             >
               Send a new code
             </button>
@@ -202,11 +270,29 @@ export function LoginView() {
               Back to log in
             </button>
           )}
-          <Link href="/shop/" className="link-btn">
-            Continue without an account
-          </Link>
         </div>
+        <div className="auth-or" aria-hidden="true">
+          <span>or</span>
+        </div>
+        <Link href="/shop/" className="btn btn-block">
+          Continue without an account
+        </Link>
       </div>
+      <aside className="auth-aside" aria-labelledby="auth-why">
+        <div className="eyebrow">Your account</div>
+        <h2 id="auth-why">Shopping is quicker with an account</h2>
+        <ul className="auth-perks">
+          <li>
+            <b>Saved address.</b> Checkout fills itself in next time.
+          </li>
+          <li>
+            <b>Your orders in one place.</b> See what you ordered and its status.
+          </li>
+          <li>
+            <b>No account needed to order.</b> We confirm every order on call or WhatsApp either way.
+          </li>
+        </ul>
+      </aside>
     </div>
   );
 }

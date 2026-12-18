@@ -2,8 +2,8 @@
 // page per category and per product, and the sitemap. Runs on the build machine
 // only, never in the browser. Prices and stock on these pages are refreshed live
 // in the browser, so a page is never more out of date than the last build.
-import type { Filters, ProductCard, ProductDetail, ProductList } from "./types";
-import { slugify } from "./urls";
+import type { Filters, Poster, ProductCard, ProductDetail, ProductList, StoreInfo } from "./types";
+import { slugify, tagPath } from "./urls";
 import { fetchJsonWithRetry } from "./retry";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL as string;
@@ -17,6 +17,8 @@ function get<T>(path: string): Promise<T> {
 // Loaded once per build and shared by every page that needs them.
 let cardsPromise: Promise<ProductCard[]> | null = null;
 let filtersPromise: Promise<Filters> | null = null;
+let storePromise: Promise<StoreInfo> | null = null;
+let postersPromise: Promise<{ posters: Poster[] }> | null = null;
 
 /** Every product card on the website (one per colour), all pages of the list. */
 export function allCards(): Promise<ProductCard[]> {
@@ -48,4 +50,25 @@ export async function cardBySlugs(categorySlug: string, productSlug: string): Pr
 export async function productDetail(id: string): Promise<ProductDetail> {
   const { product } = await get<{ product: ProductDetail }>(`/public/products/${encodeURIComponent(id)}`);
   return product;
+}
+
+// The addresses below match the ones the browser asks for, so the data made
+// here can be handed to useApi as `initial` and refreshed in the background.
+
+export function productList(path: string): Promise<ProductList> {
+  return get<ProductList>(path);
+}
+
+export function productsByTag(tag: string, limit: number): Promise<ProductList> {
+  return get<ProductList>(tagPath(tag, limit));
+}
+
+export function storeInfo(): Promise<StoreInfo> {
+  storePromise ??= get<StoreInfo>("/public/store");
+  return storePromise;
+}
+
+export function posters(): Promise<{ posters: Poster[] }> {
+  postersPromise ??= get<{ posters: Poster[] }>("/public/posters");
+  return postersPromise;
 }

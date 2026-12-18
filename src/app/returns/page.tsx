@@ -12,7 +12,7 @@ export default function ReturnsPage() {
   return (
     <div className="wrap section guide">
       <div className="eyebrow">Before you order</div>
-      <h1 style={{ margin: "8px 0 12px" }}>Delivery, returns &amp; exchange</h1>
+      <h1 className="doc-title">Delivery, returns &amp; exchange</h1>
       <p className="lead muted">Please read this before placing your order.</p>
 
       <h2>Delivery charges</h2>

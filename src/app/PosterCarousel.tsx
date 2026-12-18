@@ -35,14 +35,16 @@ function move(track: HTMLElement, step: 1 | -1) {
 }
 
 /** Posters the owner adds in the admin app (Website Posters). Nothing is shown if there are none. */
-export function PosterCarousel() {
-  const { data, loading } = useApi<{ posters: Poster[] }>("/public/posters");
+export function PosterCarousel({ initial }: { initial?: { posters: Poster[] } }) {
+  const { data, loading } = useApi<{ posters: Poster[] }>("/public/posters", { initial });
   const posters = data?.posters || [];
   const track = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
   const [hovered, setHovered] = useState(false);
   // Once a customer swipes, uses the arrows or tabs into it, it stops moving by itself.
   const [stopped, setStopped] = useState(false);
+  // Which poster is in view, for the dots.
+  const [active, setActive] = useState(0);
 
   useEffect(() => {
     const el = track.current;
@@ -60,7 +62,23 @@ export function PosterCarousel() {
     return () => clearInterval(timer);
   }, [overflows, hovered, stopped]);
 
-  if (loading) return <div className="posters posters-loading" aria-hidden="true" />;
+  function onScroll() {
+    const el = track.current;
+    if (!el || el.children.length === 0) return;
+    const width = (el.children[0] as HTMLElement).offsetWidth || 1;
+    setActive(Math.min(el.children.length - 1, Math.round(el.scrollLeft / width)));
+  }
+
+  function goTo(i: number) {
+    setStopped(true);
+    const el = track.current;
+    const target = el?.children[i] as HTMLElement | undefined;
+    if (!el || !target) return;
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    el.scrollTo({ left: target.offsetLeft - (el.children[0] as HTMLElement).offsetLeft, behavior });
+  }
+
+  if (loading && !data) return <div className="posters posters-loading" aria-hidden="true" />;
   if (posters.length === 0) return null;
 
   // With a wide poster (like 16:9), the carousel is as tall as that poster needs to fill the full width.
@@ -83,7 +101,7 @@ export function PosterCarousel() {
       onWheel={(e) => e.deltaX !== 0 && setStopped(true)}
       onFocus={() => setStopped(true)}
     >
-      <div className="poster-track" ref={track}>
+      <div className="poster-track" ref={track} onScroll={onScroll}>
         {posters.map((p, i) => {
           const href = posterHref(p);
           const phone = p.phone_image && p.phone_width && p.phone_height ? p.phone_width / p.phone_height : null;
@@ -116,6 +134,18 @@ export function PosterCarousel() {
       </div>
       {overflows && (
         <>
+          <div className="poster-dots">
+            {posters.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                className="poster-dot"
+                aria-label={`Show poster ${i + 1} of ${posters.length}`}
+                aria-current={i === active ? "true" : undefined}
+                onClick={() => goTo(i)}
+              />
+            ))}
+          </div>
           <button type="button" className="poster-arrow poster-prev" aria-label="Previous poster" onClick={() => arrow(-1)}>
             ‹
           </button>

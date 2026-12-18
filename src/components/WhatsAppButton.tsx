@@ -7,9 +7,9 @@ import { waLink } from "@/lib/format";
 // Round WhatsApp button in the corner of every page. The message includes the
 // page the customer is on, so we can see which product they mean.
 // Not shown on the cart, where the order itself goes to WhatsApp.
-export function WhatsAppButton() {
+export function WhatsAppButton({ initial }: { initial: StoreInfo }) {
   const pathname = usePathname();
-  const { data } = useApi<StoreInfo>("/public/store");
+  const { data } = useApi<StoreInfo>("/public/store", { initial });
   if (!data?.whatsapp || pathname.startsWith("/cart")) return null;
 
   function open() {

@@ -27,48 +27,50 @@ const BRANDS: { name: string; search?: string; logo?: string }[] = [
   { name: "Welco", search: "welco", logo: "welco.webp" },
 ];
 
-/** One full run of brands. The second run only makes the loop seamless, so it is hidden from screen readers and the Tab key. */
-function BrandRun({ copy = false }: { copy?: boolean }) {
-  return (
-    <ul className={copy ? "brand-run brand-run-copy" : "brand-run"} aria-hidden={copy || undefined}>
-      {BRANDS.map((b) => {
-        const face = b.logo ? (
-          // Lazy: below the fold, and it stops React preloading all 20 logos.
-          <img src={`/brands/${b.logo}`} alt={b.name} loading="lazy" decoding="async" />
-        ) : (
-          <span>{b.name}</span>
-        );
-        return (
-          <li key={b.name}>
-            {b.search ? (
-              <Link
-                className="brand-tile"
-                href={`/shop/?q=${encodeURIComponent(b.search)}`}
-                prefetch={false}
-                tabIndex={copy ? -1 : undefined}
-              >
-                {face}
-              </Link>
-            ) : (
-              <div className="brand-tile">{face}</div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+/** Brands we stock: one row to swipe on phones, a wrapping grid on wide screens. */
+function BrandTile({ brand, hidden }: { brand: (typeof BRANDS)[number]; hidden?: boolean }) {
+  const face = brand.logo ? (
+    // Lazy: below the fold, so the logos never hold up the page.
+    <img src={`/brands/${brand.logo}`} alt={hidden ? "" : brand.name} loading="lazy" decoding="async" width={120} height={60} />
+  ) : (
+    <span>{brand.name}</span>
+  );
+  return brand.search ? (
+    <Link href={`/shop/?q=${encodeURIComponent(brand.search)}`} className="brand-tile" tabIndex={hidden ? -1 : undefined}>
+      {face}
+    </Link>
+  ) : (
+    <div className="brand-tile">{face}</div>
   );
 }
 
-export function BrandCarousel() {
+/**
+ * Logos that drift slowly sideways in a seamless loop (the list is drawn twice;
+ * the copy is hidden from screen readers and the keyboard). Hovering or tabbing
+ * in pauses it; with reduced motion it is a plain row to swipe.
+ */
+export function BrandRow() {
   return (
-    <section className="brands" aria-labelledby="brands-title">
-      <h2 id="brands-title" className="wrap">
-        Brands we deal in
-      </h2>
-      <div className="brand-window">
+    <section className="section brands" aria-labelledby="brands-title">
+      <div className="wrap section-head">
+        <h2 id="brands-title">Brands we stock</h2>
+      </div>
+      <div className="brand-marquee">
         <div className="brand-track">
-          <BrandRun />
-          <BrandRun copy />
+          <ul className="brand-set">
+            {BRANDS.map((b) => (
+              <li key={b.name}>
+                <BrandTile brand={b} />
+              </li>
+            ))}
+          </ul>
+          <ul className="brand-set" aria-hidden="true">
+            {BRANDS.map((b) => (
+              <li key={b.name}>
+                <BrandTile brand={b} hidden />
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>

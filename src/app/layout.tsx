@@ -1,20 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Jost } from "next/font/google";
+import Script from "next/script";
+import { Archivo, Inter } from "next/font/google";
 import { Header } from "@/components/Header";
-import { BrandCarousel } from "@/components/BrandCarousel";
 import { Footer } from "@/components/Footer";
+import { BrandRow } from "@/components/BrandCarousel";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { baseOpenGraph } from "@/lib/seo";
+import { storeInfo } from "@/lib/build-data";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const display = Cormorant_Garamond({
-  variable: "--font-display",
+const head = Archivo({
+  variable: "--font-head",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["600", "700"],
 });
 
-const body = Jost({
-  variable: "--font-body",
+const text = Inter({
+  variable: "--font-text",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
 });
@@ -38,18 +41,29 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // Lets env(safe-area-inset-*) work, so the phone buy bar clears the home indicator.
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#121417" },
+  ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Store details are built into every page, so the footer never waits on the API.
+  const store = await storeInfo();
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    // suppressHydrationWarning: THEME_SCRIPT sets data-theme before React loads.
+    <html lang="en" className={`${head.variable} ${text.variable}`} suppressHydrationWarning>
       <body>
+        {/* Picks light or dark before the first paint, so the page never flashes. */}
+        <Script id="theme" strategy="beforeInteractive">
+          {THEME_SCRIPT}
+        </Script>
         <Header />
         <main>{children}</main>
-        <BrandCarousel />
-        <Footer />
-        <WhatsAppButton />
+        {/* Above the footer on every page. */}
+        <BrandRow />
+        <Footer initial={store} />
+        <WhatsAppButton initial={store} />
       </body>
     </html>
   );
