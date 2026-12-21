@@ -482,7 +482,7 @@ body:has(.buy-bar) .wa-float, body:has(.checkout-bar) .wa-float { display: none;
 .filter-group summary::-webkit-details-marker { display: none; }
 .filter-group summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 6px 4px 0; border: solid var(--muted); border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .15s; }
 .filter-group details[open] > summary::after, .filter-group[open] > summary::after { rotate: 225deg; margin-bottom: -4px; }
-.filter-group > summary { font-family: var(--head); font-weight: 700; }
+.filter-group > summary { font-family: var(--head); font-size: 1.05rem; font-weight: 700; }
 .filter-group summary > span:first-child { flex: 1; }
 .filter-chosen { color: var(--accent); font-family: var(--text); font-size: .875rem; font-weight: 600; text-align: right; }
 .filter-body { padding-bottom: 12px; }
@@ -495,7 +495,12 @@ body:has(.buy-bar) .wa-float, body:has(.checkout-bar) .wa-float { display: none;
 .size-opt:hover { border-color: var(--ink); }
 .size-opt:active { scale: .94; }
 .size-opt[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.cat-group > summary { min-height: 44px; font-weight: 600; }
+/* Kids / Men / Women sit under Category: indented, smaller and lighter. */
+.cat-group { margin-left: 6px; padding-left: 14px; border-left: 2px solid var(--line); }
+.cat-group > summary { min-height: 44px; font-size: .9rem; font-weight: 500; color: var(--muted); }
+.cat-group[open] > summary { color: var(--ink); }
+.cat-group > summary::after { width: 6px; height: 6px; margin-right: 7px; }
+.cat-group .cat-opt { font-size: .9rem; }
 .cat-group > .cat-options { padding: 0 8px 8px; }
 .cat-options { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
 .cat-opt {
@@ -537,7 +542,7 @@ body:has(.buy-bar) .wa-float, body:has(.checkout-bar) .wa-float { display: none;
 /* Mouse users get a denser column; touch screens keep 44px targets. */
 @media (min-width: 1024px) and (pointer: fine) {
   .size-opt { height: 40px; }
-  .cat-opt { min-height: 36px; }
+  .cat-opt, .cat-group > summary { min-height: 36px; }
 }
 
 /* ---- Product page ---- */
