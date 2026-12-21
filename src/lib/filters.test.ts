@@ -37,14 +37,17 @@ test("empty values make no chip", () => {
   assert.deepEqual(activeChips(new URLSearchParams("tag=&q=")), []);
 });
 
-test("groupCategories sorts the shop's categories into Kids, Men, Women and More with short labels", () => {
+test("groupCategories sorts the shop's categories into Kids, Men and Women with short labels", () => {
   const groups = groupCategories(["Child Crocs", "Gents Sandal", "Ladies Belly", "Girl's Fancy Sandal", "School Shoes", "Hawai chappal"]);
   assert.deepEqual(groups, [
     { label: "Kids", items: [{ value: "Child Crocs", label: "Crocs" }, { value: "Girl's Fancy Sandal", label: "Girl's Fancy Sandal" }, { value: "School Shoes", label: "School Shoes" }] },
-    { label: "Men", items: [{ value: "Gents Sandal", label: "Sandal" }] },
+    { label: "Men", items: [{ value: "Gents Sandal", label: "Sandal" }, { value: "Hawai chappal", label: "Hawai chappal" }] },
     { label: "Women", items: [{ value: "Ladies Belly", label: "Belly" }] },
-    { label: "More", items: [{ value: "Hawai chappal", label: "Hawai chappal" }] },
   ]);
+});
+
+test("a category that fits no group still shows, under More", () => {
+  assert.deepEqual(groupCategories(["Socks"]), [{ label: "More", items: [{ value: "Socks", label: "Socks" }] }]);
 });
 
 test("groupCategories leaves out empty groups", () => {

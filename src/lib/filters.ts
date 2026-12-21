@@ -28,11 +28,12 @@ export type CategoryGroup = { label: string; items: { value: string; label: stri
 // Who each category is for, read from how the shop names them.
 const GROUPS: { label: string; match: RegExp; strip?: RegExp }[] = [
   { label: "Kids", match: /^(child|girl'?s|boy'?s|kids?|school)\b/i, strip: /^child\s+/i },
-  { label: "Men", match: /^(gents|men'?s?)\b/i, strip: /^(gents|men'?s?)\s+/i },
+  { label: "Men", match: /^(gents|men'?s?|hawai)\b/i, strip: /^(gents|men'?s?)\s+/i },
   { label: "Women", match: /^(ladies|women'?s?)\b/i, strip: /^(ladies|women'?s?)\s+/i },
 ];
 
 /** Categories grouped for the filter list; labels drop the group word ("Gents Sandal" → "Sandal"). */
+// "More" only appears if a new category fits none of the groups, so it can still be found.
 export function groupCategories(categories: string[]): CategoryGroup[] {
   const groups: CategoryGroup[] = [...GROUPS.map((g) => ({ label: g.label, items: [] as CategoryGroup["items"] })), { label: "More", items: [] }];
   for (const value of categories) {
