@@ -15,16 +15,28 @@ test("shop shorthand is read: Blk/Wht, Wh/Bk, N-Blue, Af.Blu", () => {
   assert.deepEqual(swatchColours("Black-Beige"), ["#1F1F1F", "#D9C7A7"]);
 });
 
+test("- and / mean the same", () => {
+  for (const [dash, slash] of [
+    ["Pink-Purpel", "Pink/Purpel"], ["Wt-Pink", "Wt/Pink"], ["D-Grey-Org", "D/Grey/Org"],
+    ["L-Pink", "L/Pink"], ["Air-Force", "Air/Force"], ["Rose-Gold", "Rose/Gold"], ["White-D-Pink", "White/D/Pink"],
+  ]) {
+    assert.ok(swatchColours(dash), dash);
+    assert.deepEqual(swatchColours(dash), swatchColours(slash), dash);
+  }
+  assert.equal(swatchColours("D-Grey-Org")?.length, 2);
+  assert.equal(swatchColours("Air-Force")?.length, 1);
+});
+
 test("a name it can't read gives null, so the photo is shown instead", () => {
   assert.equal(swatchColours("Crm/Xyz"), null);
   assert.equal(swatchColours(""), null);
 });
 
-test("two colours split diagonally, three in thirds, one is solid", () => {
+test("two colours split diagonally, more in equal slices, one is solid", () => {
   assert.equal(swatchBackground(["#111111"]), "#111111");
   assert.equal(swatchBackground(["#111111", "#eeeeee"]), "linear-gradient(135deg, #111111 50%, #eeeeee 50%)");
   assert.equal(
     swatchBackground(["#111111", "#222222", "#333333"]),
-    "conic-gradient(from 45deg, #111111 0 33.3%, #222222 0 66.6%, #333333 0)",
+    "conic-gradient(from 45deg, #111111 0 33.3%, #222222 0 66.7%, #333333 0 100.0%)",
   );
 });
