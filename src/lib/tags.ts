@@ -2,9 +2,15 @@
 const AUTO = ["new arrival", "top selling"];
 const isAuto = (tag: string) => AUTO.includes(tag.toLowerCase());
 
-/** Labels for a product card: the shop's own first, at most two so they fit on a phone. */
-export function cardLabels(tags: string[]): string[] {
-  return [...tags.filter((t) => !isAuto(t)), ...tags.filter(isAuto)].slice(0, 2);
+// The one label a product card shows: the first of these it has, else its first own label.
+const CARD_PRIORITY = ["top selling", "new arrival"];
+
+export function cardLabel(tags: string[]): string | null {
+  for (const wanted of CARD_PRIORITY) {
+    const tag = tags.find((t) => t.toLowerCase() === wanted);
+    if (tag) return tag;
+  }
+  return tags[0] ?? null;
 }
 
 /** Labels for the filter list: New arrival, Top selling, then the shop's own. */

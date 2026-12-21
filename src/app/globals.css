@@ -298,11 +298,10 @@ body:has(.buy-bar) .wa-float, body:has(.checkout-bar) .wa-float { display: none;
 }
 .card-tag-out { background: var(--tile-ink); color: #FFFFFF; }
 .card-off {
-  padding: 3px 8px; border-radius: 6px;
+  position: absolute; left: 8px; top: 8px; z-index: 4; padding: 3px 8px; border-radius: 6px;
   background: var(--deal); color: var(--on-deal);
   font-family: var(--head); font-size: .8rem; font-weight: 900; letter-spacing: .01em;
 }
-.card-badges { position: absolute; left: 8px; right: 8px; top: 8px; z-index: 4; display: flex; flex-wrap: wrap; gap: 4px; }
 .card-out .card-tile img { opacity: .55; }
 .card-body { padding: 10px 12px 12px; display: grid; gap: 2px; align-content: start; }
 .card-title { font-family: var(--text); font-size: .95rem; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

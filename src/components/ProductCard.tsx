@@ -5,10 +5,10 @@ import { ShoePlaceholder } from "./Logo";
 import { ShoeOnPodium } from "./ShoeOnPodium";
 import { SafeImg } from "./SafeImg";
 import { productPath } from "@/lib/urls";
-import { cardLabels } from "@/lib/tags";
+import { cardLabel } from "@/lib/tags";
 
 // One product colour. The whole card is one link; sizes are chosen on the product page.
-// Its labels (New arrival, Top selling, the shop's own) take the place of the discount badge.
+// One label (Top selling, New arrival or the shop's own) takes the place of the discount badge.
 export function ProductCard({ product, eager = false }: { product: Card; eager?: boolean }) {
   const own = product.colors[0];
   const image = own?.image || null;
@@ -16,7 +16,7 @@ export function ProductCard({ product, eager = false }: { product: Card; eager?:
   // Discount of the cheapest size range, against that range's own MRP.
   const off = percentOff(product.price_min, product.price_min_mrp);
   const href = productPath(product);
-  const labels = cardLabels(product.tags);
+  const badge = cardLabel(product.tags) ?? (off ? `${off}% OFF` : null);
   return (
     <article className={`card${product.in_stock ? "" : " card-out"}`}>
       <Link href={href} className="card-link">
@@ -28,14 +28,10 @@ export function ProductCard({ product, eager = false }: { product: Card; eager?:
           ) : (
             <ShoePlaceholder />
           )}
-          {(labels.length > 0 || off) && (
-            <span className="card-badges">
-              {(labels.length > 0 ? labels : [`${off}% OFF`]).map((text) => (
-                <span key={text} className="card-off">
-                  {text}
-                  <span className="sr-only">, </span>
-                </span>
-              ))}
+          {badge && (
+            <span className="card-off">
+              {badge}
+              <span className="sr-only">, </span>
             </span>
           )}
           {!product.in_stock && <span className="card-tag card-tag-out">Out of stock</span>}

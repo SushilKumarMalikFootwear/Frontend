@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardLabels, filterLabels } from "./tags.ts";
+import { cardLabel, filterLabels } from "./tags.ts";
 
-test("a card shows the shop's own labels first, two at most", () => {
-  assert.deepEqual(cardLabels(["New arrival", "Top selling", "Super soft"]), ["Super soft", "New arrival"]);
-  assert.deepEqual(cardLabels(["Top selling"]), ["Top selling"]);
-  assert.deepEqual(cardLabels([]), []);
+test("a card shows one label: Top selling, then New arrival, then the shop's own", () => {
+  assert.equal(cardLabel(["Super soft", "New arrival", "Top selling"]), "Top selling");
+  assert.equal(cardLabel(["Super soft", "New arrival"]), "New arrival");
+  assert.equal(cardLabel(["Super soft", "Light"]), "Super soft");
+  assert.equal(cardLabel([]), null);
 });
 
 test("the filter lists New arrival and Top selling before the shop's own labels", () => {
