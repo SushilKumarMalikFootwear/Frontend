@@ -13,7 +13,7 @@ import "./globals.css";
 const head = Archivo({
   variable: "--font-head",
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["600", "700", "900"],
 });
 
 const text = Inter({
