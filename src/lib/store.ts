@@ -5,7 +5,8 @@ import { useSyncExternalStore } from "react";
 import type { User } from "./types";
 import { setToken } from "./api";
 
-function createStore<T>(key: string, empty: T) {
+/** `fix` tidies what an earlier visit saved, e.g. after a rule changed. */
+function createStore<T>(key: string, empty: T, fix: (saved: T) => T = (v) => v) {
   let value: T = empty;
   let loaded = false;
   const listeners = new Set<() => void>();
@@ -15,7 +16,7 @@ function createStore<T>(key: string, empty: T) {
     loaded = true;
     try {
       const raw = localStorage.getItem(key);
-      if (raw) value = JSON.parse(raw) as T;
+      if (raw) value = fix(JSON.parse(raw) as T);
     } catch {
       value = empty;
     }
@@ -66,11 +67,26 @@ export function lineKey(item: Pick<CartItem, "sku" | "size" | "group_id">): stri
 }
 
 const EMPTY_CART: CartItem[] = [];
-export const cartStore = createStore<CartItem[]>("nd_cart", EMPTY_CART);
-export const MAX_QTY = 10;
+// Pairs of one product in one size; another size is its own line. The backend
+// checks the same limit (MAX_QUANTITY_PER_ITEM).
+export const MAX_QTY = 3;
+export const cartStore = createStore<CartItem[]>("nd_cart", EMPTY_CART, (items) =>
+  items.map((x) => ({ ...x, quantity: Math.min(x.quantity, MAX_QTY) })),
+);
 
 export function useCart(): CartItem[] {
   return useSyncExternalStore(cartStore.subscribe, cartStore.get, () => EMPTY_CART);
+}
+
+/** How many pairs of this line are in the cart. */
+export function quantityInCart(item: Pick<CartItem, "sku" | "size" | "group_id">): number {
+  return cartStore.get().find((x) => lineKey(x) === lineKey(item))?.quantity ?? 0;
+}
+
+/** Buy now: puts the line in the cart, without adding again what "Add to cart" already added. */
+export function ensureInCart(item: CartItem) {
+  const missing = item.quantity - quantityInCart(item);
+  if (missing > 0) addToCart({ ...item, quantity: missing });
 }
 
 export function addToCart(item: CartItem) {

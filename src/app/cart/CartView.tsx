@@ -161,6 +161,7 @@ export function CartView() {
                       +
                     </button>
                   </div>
+                  {item.quantity >= MAX_QTY && <span className="muted small">Max {MAX_QTY} per size</span>}
                   <b className="cart-line-total">{item.size ? rupees(item.price * item.quantity) : ""}</b>
                 </div>
                 <button

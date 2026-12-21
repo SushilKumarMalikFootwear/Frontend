@@ -9,6 +9,7 @@ import type { Filters, ProductList } from "@/lib/types";
 import { ProductCard, ProductGridSkeleton } from "@/components/ProductCard";
 import { categoryPath, listPath } from "@/lib/urls";
 import { activeChips, groupCategories } from "@/lib/filters";
+import { filterLabels } from "@/lib/tags";
 
 const SORTS = [
   { value: "featured", label: "Newest first" },
@@ -121,11 +122,15 @@ export function ShopView({
   })();
   const showAges = categoryAges.length > 0 && (childCategory || !!current.age);
 
-  const group = (title: string, children: React.ReactNode, className = "") => (
-    <fieldset className={`filter-group ${className}`}>
-      <legend>{title}</legend>
-      {children}
-    </fieldset>
+  // Every filter is folded; its heading shows what is chosen.
+  const group = (title: string, chosen: string | undefined, children: React.ReactNode, open = false) => (
+    <details className="filter-group" open={open}>
+      <summary>
+        <span>{title}</span>
+        {chosen && <span className="filter-chosen">{chosen}</span>}
+      </summary>
+      <div className="filter-body">{children}</div>
+    </details>
   );
   // While a new count loads, the sheet button keeps showing the last one.
   const [lastTotal, setLastTotal] = useState<number | null>(data?.total ?? null);
@@ -174,22 +179,6 @@ export function ShopView({
         </div>
       )}
 
-      {showAges && (
-        <div className="age-bar" role="group" aria-label="Child's age">
-          <span className="age-label">Child&apos;s age</span>
-          <div className="filter-list">
-            {categoryAges.map((a) => (
-              <button key={a.id} type="button" className="chip" aria-pressed={isOn("age", a.id)} onClick={() => toggle("age", a.id)}>
-                {a.label}
-              </button>
-            ))}
-          </div>
-          <Link href="/size-guide/" className="age-help">
-            Size guide
-          </Link>
-        </div>
-      )}
-
       <div className="shop-layout">
         <dialog ref={sheet} className="filters" aria-labelledby="filters-title" onClick={(e) => e.target === sheet.current && closeSheet()}>
           <div className="filters-inner">
@@ -201,36 +190,16 @@ export function ShopView({
                 </svg>
               </button>
             </div>
-            {filters &&
-              filters.sizes.length > 0 &&
-              group(
-                "Size in stock",
-                <div className="size-grid">
-                  {filters.sizes.map((sz) => (
-                    <button key={sz} type="button" className="size-opt" aria-pressed={isOn("size", sz)} onClick={() => toggle("size", sz)}>
-                      {sz}
-                    </button>
-                  ))}
-                </div>,
-              )}
-            {filters &&
-              filters.tags.length > 0 &&
-              group(
-                "Show only",
-                <div className="filter-list">
-                  {filters.tags.map((t) => (
-                    <button key={t} type="button" className="chip" aria-pressed={isOn("tag", t)} onClick={() => toggle("tag", t)}>
-                      {t}
-                    </button>
-                  ))}
-                </div>,
-              )}
             {categoryGroups.length > 0 &&
               group(
                 "Category",
+                undefined,
                 categoryGroups.map((g) => (
-                  <div key={g.label} className="cat-group">
-                    <h3 className="cat-group-title">{g.label}</h3>
+                  <details key={g.label} className="cat-group">
+                    <summary>
+                      <span>{g.label}</span>
+                      <span className="filter-chosen">{g.items.find((c) => isOn("category", c.value))?.label}</span>
+                    </summary>
                     <ul className="cat-options">
                       {g.items.map((c) => (
                         <li key={c.value}>
@@ -248,9 +217,50 @@ export function ShopView({
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </details>
                 )),
-                "filter-cats",
+                true, // open, so Kids / Men / Women show; each of those is folded
+              )}
+            {filters &&
+              filters.sizes.length > 0 &&
+              group(
+                "Size",
+                current.size,
+                <div className="size-grid">
+                  {filters.sizes.map((sz) => (
+                    <button key={sz} type="button" className="size-opt" aria-pressed={isOn("size", sz)} onClick={() => toggle("size", sz)}>
+                      {sz}
+                    </button>
+                  ))}
+                </div>,
+              )}
+            {filters &&
+              filters.tags.length > 0 &&
+              group(
+                "Label",
+                current.tag,
+                <div className="filter-list">
+                  {filterLabels(filters.tags).map((t) => (
+                    <button key={t} type="button" className="chip" aria-pressed={isOn("tag", t)} onClick={() => toggle("tag", t)}>
+                      {t}
+                    </button>
+                  ))}
+                </div>,
+              )}
+            {showAges &&
+              group(
+                "Child's age",
+                categoryAges.find((a) => isOn("age", a.id))?.label,
+                <div className="filter-list">
+                  {categoryAges.map((a) => (
+                    <button key={a.id} type="button" className="chip" aria-pressed={isOn("age", a.id)} onClick={() => toggle("age", a.id)}>
+                      {a.label}
+                    </button>
+                  ))}
+                  <Link href="/size-guide/" className="age-help">
+                    Size guide
+                  </Link>
+                </div>,
               )}
             <div className="filters-foot">
               <button type="button" className="btn" onClick={clearAll} disabled={chips.length === 0}>

@@ -79,6 +79,8 @@ export type Filters = {
   ages: AgeGroup[];
   age_categories: string[]; // categories where the age filter applies
   ages_by_category?: Record<string, string[]>; // age ids in stock per category
+  // Photos the owner chose for categories (missing from older backends).
+  category_photos?: Record<string, { image: string; podium: Podium | false }>;
   price: { min: number; max: number } | null;
 };
 

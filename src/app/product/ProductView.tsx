@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApi } from "@/lib/useApi";
 import type { Colour, ProductDetail, Size, StoreInfo } from "@/lib/types";
 import { percentOff, priceLabel, rupees, waLink } from "@/lib/format";
-import { addToCart, MAX_QTY } from "@/lib/store";
+import { addToCart, ensureInCart, MAX_QTY, quantityInCart, type CartItem } from "@/lib/store";
 import { ShoePlaceholder } from "@/components/Logo";
 import { ShoeOnPodium } from "@/components/ShoeOnPodium";
 import { SafeImg } from "@/components/SafeImg";
@@ -140,6 +140,8 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
   const [mediaIndex, setMediaIndex] = useState(0);
   const [size, setSize] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
+  // What the last "Add to cart" did.
+  const [added, setAdded] = useState<string | null>(null);
   // Shown after "Choose a size" is tapped with no size picked.
   const [needSize, setNeedSize] = useState(false);
   const sizesRef = useRef<HTMLDivElement>(null);
@@ -169,20 +171,21 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
     setMediaIndex(0);
     trackRef.current?.scrollTo({ left: 0 });
     setSize(null);
+    setAdded(null);
     setNeedSize(false);
   }
 
-  // The one buy action: with a size, add it and go to the cart; without one,
-  // bring the sizes into view and focus the first size in stock.
-  function buy() {
+  // The chosen pair as a cart line. Without a size: brings the sizes into view,
+  // focuses the first one in stock and returns null.
+  function chosenLine(): CartItem | null {
     if (!selected) {
       setNeedSize(true);
       const first = sizesRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
       sizesRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       first?.focus({ preventScroll: true });
-      return;
+      return null;
     }
-    addToCart({
+    return {
       sku: selected.sku,
       size: selected.size,
       quantity: qty,
@@ -192,7 +195,29 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
       price: selected.price,
       mrp: selected.mrp,
       image: media.find((m) => m.type === "image")?.url || null,
-    });
+    };
+  }
+
+  // Add to cart stays on the page, so another size can be added too.
+  function add() {
+    const line = chosenLine();
+    if (!line) return;
+    const before = quantityInCart(line);
+    addToCart(line);
+    const now = quantityInCart(line);
+    setAdded(
+      now === before
+        ? `You already have ${now} of size ${line.size}, the most for one size.`
+        : now < before + line.quantity
+          ? `You can have up to ${MAX_QTY} of one size. Size ${line.size}: ${now} in cart.`
+          : `Added size ${line.size}. ${now} in cart.`,
+    );
+  }
+
+  function buyNow() {
+    const line = chosenLine();
+    if (!line) return;
+    ensureInCart(line);
     router.push("/cart/");
   }
 
@@ -363,6 +388,7 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
                   aria-label={s.in_stock ? `Size ${s.size}, ${rupees(s.price)}` : `Size ${s.size}, out of stock`}
                   onClick={() => {
                     setSize(s.size === size ? null : s.size);
+                    setAdded(null);
                     setNeedSize(false);
                   }}
                 >
@@ -380,43 +406,54 @@ function Picker({ product, whatsapp, photosReady = true }: { product: ProductDet
 
           {colour.in_stock ? (
             <>
-              {/* Quantity and the buy button share one row, which sticks to the bottom on phones. */}
-              <div className="buy-bar">
+              <div className="qty-row">
+                <span>Quantity</span>
                 <div className="qty" role="group" aria-label="Quantity">
                   <button type="button" aria-label="Fewer" disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}>
                     −
                   </button>
-                  <span aria-live="polite">
-                    <span className="sr-only">Quantity </span>
-                    {qty}
-                  </span>
+                  <span aria-live="polite">{qty}</span>
                   <button type="button" aria-label="More" disabled={qty >= MAX_QTY} onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}>
                     +
                   </button>
                 </div>
-                <button type="button" className="btn btn-primary buy-btn" onClick={buy}>
-                  {selected ? `Add to cart · ${rupees(selected.price * qty)}` : "Choose a size"}
+                {qty >= MAX_QTY && <span className="muted small">Max {MAX_QTY} per size</span>}
+              </div>
+              {/* Both buttons stick to the bottom on phones. */}
+              <div className="buy-bar">
+                {added && (
+                  <p className="added" role="status">
+                    <span>{added}</span>
+                    <Link href="/cart/">View cart</Link>
+                  </p>
+                )}
+                <button type="button" className="btn buy-btn" onClick={add}>
+                  Add to cart
+                </button>
+                <button type="button" className="btn btn-primary buy-btn" onClick={buyNow}>
+                  Buy now
                 </button>
               </div>
             </>
           ) : (
-            <p className="notice">This colour is out of stock right now. Ask us on WhatsApp and we&apos;ll tell you when it&apos;s back.</p>
-          )}
-
-          {whatsapp && (
-            <a
-              className="wa-link"
-              href={waLink(whatsapp, askText)}
-              // Add this page's address when tapped (it is only known in the browser).
-              onClick={(e) => (e.currentTarget.href = waLink(whatsapp, `${askText} ${window.location.href}`))}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" fill="currentColor">
-                <path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.9S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.8-1.6l-.4-.2-3.8 1.2 1.2-3.7-.3-.4c-1.2-1.8-1.8-3.8-1.8-5.9C5.1 9.9 10 5.2 16 5.2s10.9 4.7 10.9 10.6S22 26.4 16 26.4z" />
-              </svg>
-              Ask about this on WhatsApp
-            </a>
+            <>
+              <p className="notice">This colour is out of stock right now. Ask us on WhatsApp and we&apos;ll tell you when it&apos;s back.</p>
+              {whatsapp && (
+                <a
+                  className="wa-link"
+                  href={waLink(whatsapp, askText)}
+                  // Add this page's address when tapped (it is only known in the browser).
+                  onClick={(e) => (e.currentTarget.href = waLink(whatsapp, `${askText} ${window.location.href}`))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" fill="currentColor">
+                    <path d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 7L3 29l6.4-2c2 1.1 4.3 1.7 6.6 1.7 7.2 0 13-5.7 13-12.9S23.2 3 16 3zm0 23.4c-2.1 0-4.1-.6-5.8-1.6l-.4-.2-3.8 1.2 1.2-3.7-.3-.4c-1.2-1.8-1.8-3.8-1.8-5.9C5.1 9.9 10 5.2 16 5.2s10.9 4.7 10.9 10.6S22 26.4 16 26.4z" />
+                  </svg>
+                  Ask about this on WhatsApp
+                </a>
+              )}
+            </>
           )}
 
           <ul className="perks">

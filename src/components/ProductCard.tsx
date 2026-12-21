@@ -5,17 +5,18 @@ import { ShoePlaceholder } from "./Logo";
 import { ShoeOnPodium } from "./ShoeOnPodium";
 import { SafeImg } from "./SafeImg";
 import { productPath } from "@/lib/urls";
+import { cardLabels } from "@/lib/tags";
 
 // One product colour. The whole card is one link; sizes are chosen on the product page.
-// `hideTag`: a tag not worth repeating, e.g. "New arrival" inside the New arrivals row.
-export function ProductCard({ product, eager = false, hideTag }: { product: Card; eager?: boolean; hideTag?: string }) {
+// Its labels (New arrival, Top selling, the shop's own) take the place of the discount badge.
+export function ProductCard({ product, eager = false }: { product: Card; eager?: boolean }) {
   const own = product.colors[0];
   const image = own?.image || null;
   const more = product.colors.length - 1;
   // Discount of the cheapest size range, against that range's own MRP.
   const off = percentOff(product.price_min, product.price_min_mrp);
   const href = productPath(product);
-  const tag = product.tags.find((t) => t !== hideTag);
+  const labels = cardLabels(product.tags);
   return (
     <article className={`card${product.in_stock ? "" : " card-out"}`}>
       <Link href={href} className="card-link">
@@ -27,12 +28,16 @@ export function ProductCard({ product, eager = false, hideTag }: { product: Card
           ) : (
             <ShoePlaceholder />
           )}
-          {off && (
-            <span className="card-off">
-              {off}% OFF<span className="sr-only">, </span>
+          {(labels.length > 0 || off) && (
+            <span className="card-badges">
+              {(labels.length > 0 ? labels : [`${off}% OFF`]).map((text) => (
+                <span key={text} className="card-off">
+                  {text}
+                  <span className="sr-only">, </span>
+                </span>
+              ))}
             </span>
           )}
-          {tag && product.in_stock && <span className="card-tag">{tag}</span>}
           {!product.in_stock && <span className="card-tag card-tag-out">Out of stock</span>}
         </div>
         <div className="card-body">

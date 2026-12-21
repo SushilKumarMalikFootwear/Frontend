@@ -8,6 +8,7 @@ import { categoryPath, tagPath } from "@/lib/urls";
 import { LoadError } from "@/components/LoadError";
 import { SafeImg } from "@/components/SafeImg";
 import { ShoePlaceholder } from "@/components/Logo";
+import { ShoeOnPodium } from "@/components/ShoeOnPodium";
 import { groupCategories, type CategoryCover } from "@/lib/filters";
 
 /**
@@ -55,7 +56,7 @@ export function ProductRail({
         {data && (
           <div className="rail">
             {items.map((p, i) => (
-              <ProductCard key={p.id} product={p} hideTag={tag} eager={priority && i < 2} />
+              <ProductCard key={p.id} product={p} eager={priority && i < 2} />
             ))}
           </div>
         )}
@@ -72,6 +73,7 @@ export function ProductRail({
 export function CategoryTiles({ initial, covers = {} }: { initial?: Filters; covers?: Record<string, CategoryCover> }) {
   const { data } = useApi<Filters>("/public/filters", { initial });
   const groups = groupCategories(data?.categories || []);
+  const chosenPhotos = Object.fromEntries(Object.entries(data?.category_photos ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
   const [chosen, setChosen] = useState<string | null>(null);
   const active = groups.find((g) => g.label === chosen) ?? groups[0];
   if (!active) return null;
@@ -96,11 +98,19 @@ export function CategoryTiles({ initial, covers = {} }: { initial?: Filters; cov
         <ul className="cat-grid" key={active.label}>
           {active.items.map((c) => {
             const cover = covers[c.value];
+            // The owner's chosen photo, else the first product's.
+            const photo = chosenPhotos[c.value.toLowerCase()] ?? cover;
             return (
               <li key={c.value}>
                 <Link href={categoryPath(c.value)} className="cat-card" aria-label={`${c.value}${cover ? `, ${cover.count} styles` : ""}`}>
                   <span className="tile cat-card-tile">
-                    {cover?.image ? <SafeImg src={cover.image} alt="" loading="lazy" width={240} height={240} /> : <ShoePlaceholder label="" />}
+                    {photo?.image && photo.podium ? (
+                      <ShoeOnPodium src={photo.image} alt="" podium={photo.podium} lazy />
+                    ) : photo?.image ? (
+                      <SafeImg src={photo.image} alt="" loading="lazy" width={240} height={240} />
+                    ) : (
+                      <ShoePlaceholder label="" />
+                    )}
                   </span>
                   <span className="cat-card-name">{c.label}</span>
                   {cover && <span className="cat-card-count">{cover.count} styles</span>}
