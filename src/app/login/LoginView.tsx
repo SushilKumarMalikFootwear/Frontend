@@ -7,13 +7,13 @@ import type { User } from "@/lib/types";
 import { logIn } from "@/lib/store";
 import { safeNext } from "@/lib/redirect";
 
-type Step = "login" | "signup" | "verify" | "admin-code" | "forgot" | "reset";
-type LoginResult = { token?: string; user?: User; otp_required?: boolean };
+type Step = "code" | "code-verify" | "login" | "signup" | "verify" | "admin-code" | "forgot" | "reset";
+type LoginResult = { token?: string; user?: User; otp_required?: boolean; password_required?: boolean };
 
 export function LoginView() {
   const router = useRouter();
   const next = useSearchParams().get("next");
-  const [step, setStep] = useState<Step>("login");
+  const [step, setStep] = useState<Step>("code");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -77,6 +77,14 @@ export function LoginView() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (step === "code")
+      run(async () => {
+        const res = await api<LoginResult>("/auth/email-code", { method: "POST", body: { email } });
+        if (res.password_required) go("login", "This account logs in with a password.");
+        else go("code-verify", `We sent a 6-digit code to ${email}.`);
+      });
+    if (step === "code-verify")
+      run(async () => finish(await api<LoginResult>("/auth/email-code/verify", { method: "POST", body: { email, code } })));
     if (step === "login")
       run(async () => {
         const res = await api<LoginResult>("/auth/login", { method: "POST", body: { email, password } });
@@ -111,8 +119,10 @@ export function LoginView() {
       setInfo("A new code is on its way. Check your inbox and spam folder.");
     });
 
-  const codeStep = step === "verify" || step === "admin-code" || step === "reset";
+  const codeStep = step === "code-verify" || step === "verify" || step === "admin-code" || step === "reset";
   const titles: Record<Step, string> = {
+    code: "Log in or sign up",
+    "code-verify": "Enter your code",
     login: "Welcome back",
     signup: "Create your account",
     verify: "Verify your email",
@@ -121,6 +131,8 @@ export function LoginView() {
     reset: "Set a new password",
   };
   const buttons: Record<Step, string> = {
+    code: "Email me a code",
+    "code-verify": "Log in",
     login: "Log in",
     signup: "Create account",
     verify: "Verify",
@@ -144,6 +156,9 @@ export function LoginView() {
         )}
         <div className="auth-head">
           <h1 className="auth-title">{titles[step]}</h1>
+          {step === "code" && (
+            <p className="muted">Enter your email and we&apos;ll send you a 6-digit code. No password to remember.</p>
+          )}
           {step === "login" && <p className="muted">Log in to see your orders and use your saved address.</p>}
           {step === "signup" && <p className="muted">Takes a minute. We email you a code to confirm it&apos;s you.</p>}
           {step === "forgot" && (
@@ -153,7 +168,7 @@ export function LoginView() {
         {info && <p className="notice notice-ok">{info}</p>}
 
         <form className="form" onSubmit={submit}>
-          {(step === "login" || step === "signup" || step === "forgot") && (
+          {(step === "code" || step === "login" || step === "signup" || step === "forgot") && (
             <div className="field">
               <label htmlFor="email">Email</label>
               <input
@@ -259,13 +274,36 @@ export function LoginView() {
               className="link-btn"
               disabled={busy}
               onClick={() =>
-                resend(step === "verify" ? "VERIFY_EMAIL" : step === "reset" ? "RESET_PASSWORD" : "ADMIN_LOGIN")
+                resend(
+                  step === "code-verify"
+                    ? "EMAIL_LOGIN"
+                    : step === "verify"
+                      ? "VERIFY_EMAIL"
+                      : step === "reset"
+                        ? "RESET_PASSWORD"
+                        : "ADMIN_LOGIN",
+                )
               }
             >
               Send a new code
             </button>
           )}
-          {step !== "login" && step !== "signup" && (
+          {step === "code" && (
+            <button type="button" className="link-btn" onClick={() => go("login")}>
+              Use a password instead
+            </button>
+          )}
+          {(step === "login" || step === "signup") && (
+            <button type="button" className="link-btn" onClick={() => go("code")}>
+              Log in with an email code instead
+            </button>
+          )}
+          {step === "code-verify" && (
+            <button type="button" className="link-btn" onClick={() => go("code")}>
+              Use a different email
+            </button>
+          )}
+          {step !== "code" && step !== "code-verify" && step !== "login" && step !== "signup" && (
             <button type="button" className="link-btn" onClick={() => go("login")}>
               Back to log in
             </button>
