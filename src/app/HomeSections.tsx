@@ -105,9 +105,9 @@ export function CategoryTiles({ initial, covers = {} }: { initial?: Filters; cov
                 <Link href={categoryPath(c.value)} className="cat-card" aria-label={`${c.value}${cover ? `, ${cover.count} styles` : ""}`}>
                   <span className="tile cat-card-tile">
                     {photo?.image && photo.podium ? (
-                      <ShoeOnPodium src={photo.image} alt="" podium={photo.podium} lazy />
+                      <ShoeOnPodium src={photo.thumb || photo.image} backupSrc={photo.thumb ? photo.image : null} alt="" podium={photo.podium} lazy />
                     ) : photo?.image ? (
-                      <SafeImg src={photo.image} alt="" loading="lazy" width={240} height={240} />
+                      <SafeImg src={photo.thumb || photo.image} backupSrc={photo.thumb ? photo.image : null} alt="" loading="lazy" width={240} height={240} />
                     ) : (
                       <ShoePlaceholder label="" />
                     )}

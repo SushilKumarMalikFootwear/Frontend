@@ -44,7 +44,21 @@ const CSS_PODIUM_TOP = 3;
 // (white parts take the colour, the SVG's shading is kept). Without one: the
 // cylinder drawn in CSS (its colours are the --podium-* variables in globals.css).
 // podium.offset moves the shoe down (+) or up (-), in % of the photo's height.
-export function ShoeOnPodium({ src, alt, podium, lazy = false }: { src: string; alt: string; podium: Podium | true; lazy?: boolean }) {
+// backupSrc: the full photo, if the small card copy in src can't be loaded.
+export function ShoeOnPodium({
+  src,
+  backupSrc,
+  alt,
+  podium,
+  lazy = false,
+}: {
+  src: string;
+  backupSrc?: string | null;
+  alt: string;
+  podium: Podium | true;
+  lazy?: boolean;
+}) {
+  const [useBackup, setUseBackup] = useState(false);
   const p = podium === true ? { svg: null, color: null, offset: 0 } : podium; // older backend sent `true`
   const svg = useSvg(p.svg);
   // A podium SVG that can't be loaded falls back to the CSS cylinder.
@@ -75,9 +89,10 @@ export function ShoeOnPodium({ src, alt, podium, lazy = false }: { src: string; 
       {/* The shoe waits for its podium, so it doesn't appear first and then get one. */}
       <img
         className="podium-shoe"
-        src={src}
+        src={useBackup && backupSrc ? backupSrc : src}
         alt={alt}
         loading={lazy ? "lazy" : undefined}
+        onError={() => backupSrc && setUseBackup(true)}
         style={{ top: `${top}%`, visibility: !useCss && !svg ? "hidden" : undefined }}
       />
     </div>

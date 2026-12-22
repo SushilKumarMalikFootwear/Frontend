@@ -12,6 +12,9 @@ import { cardLabel, labelKind, type LabelKind } from "@/lib/tags";
 export function ProductCard({ product, eager = false }: { product: Card; eager?: boolean }) {
   const own = product.colors[0];
   const image = own?.image || null;
+  // The small copy for cards when the admin app made one; the full photo is the backup.
+  const small = own?.thumb || image;
+  const backup = own?.thumb ? image : null;
   const more = product.colors.length - 1;
   // Discount of the cheapest size range, against that range's own MRP.
   const off = percentOff(product.price_min, product.price_min_mrp);
@@ -23,9 +26,17 @@ export function ProductCard({ product, eager = false }: { product: Card; eager?:
       <Link href={href} className="card-link">
         <div className="tile card-tile">
           {image && own?.podium ? (
-            <ShoeOnPodium src={image} alt="" podium={own.podium} lazy={!eager} />
+            <ShoeOnPodium src={small as string} backupSrc={backup} alt="" podium={own.podium} lazy={!eager} />
           ) : image ? (
-            <SafeImg src={image} alt="" loading={eager ? "eager" : "lazy"} decoding="async" width={400} height={400} />
+            <SafeImg
+              src={small as string}
+              backupSrc={backup}
+              alt=""
+              loading={eager ? "eager" : "lazy"}
+              decoding="async"
+              width={400}
+              height={400}
+            />
           ) : (
             <ShoePlaceholder />
           )}

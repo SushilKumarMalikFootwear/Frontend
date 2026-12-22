@@ -44,13 +44,13 @@ export function groupCategories(categories: string[]): CategoryGroup[] {
   return groups.filter((g) => g.items.length > 0);
 }
 
-export type CategoryCover = { image: string | null; podium: Podium | boolean; count: number };
+export type CategoryCover = { image: string | null; thumb: string | null; podium: Podium | boolean; count: number };
 
 /** A cover photo (first in-stock one, else any) and the number of styles for each category. */
 export function categoryCovers(cards: ProductCard[]): Record<string, CategoryCover> {
   const covers: Record<string, CategoryCover & { inStock: boolean }> = {};
   for (const card of cards) {
-    const cover = (covers[card.category] ??= { image: null, podium: false, count: 0, inStock: false });
+    const cover = (covers[card.category] ??= { image: null, thumb: null, podium: false, count: 0, inStock: false });
     cover.count++;
     if (cover.inStock) continue;
     const photo = card.colors.find((c) => c.image && c.in_stock) ?? card.colors.find((c) => c.image);
@@ -58,8 +58,9 @@ export function categoryCovers(cards: ProductCard[]): Record<string, CategoryCov
     if (photo.in_stock) cover.inStock = true;
     if (photo.in_stock || !cover.image) {
       cover.image = photo.image;
+      cover.thumb = photo.thumb ?? null;
       cover.podium = photo.podium ?? false;
     }
   }
-  return Object.fromEntries(Object.entries(covers).map(([k, { image, podium, count }]) => [k, { image, podium, count }]));
+  return Object.fromEntries(Object.entries(covers).map(([k, { image, thumb, podium, count }]) => [k, { image, thumb, podium, count }]));
 }

@@ -66,12 +66,12 @@ test("categoryCovers picks the first in-stock photo per category and counts its 
     card("Gents Sandal", "g.jpg"),
   ]);
   assert.deepEqual(covers, {
-    "School Shoes": { image: "a.jpg", podium: false, count: 4 },
-    "Gents Sandal": { image: "g.jpg", podium: false, count: 1 },
+    "School Shoes": { image: "a.jpg", thumb: null, podium: false, count: 4 },
+    "Gents Sandal": { image: "g.jpg", thumb: null, podium: false, count: 1 },
   });
 });
 
 test("categoryCovers falls back to an out-of-stock photo, then to none", () => {
-  assert.deepEqual(categoryCovers([card("Ladies Belly", "old.jpg", false)]), { "Ladies Belly": { image: "old.jpg", podium: false, count: 1 } });
-  assert.deepEqual(categoryCovers([card("Hawai chappal", null)]), { "Hawai chappal": { image: null, podium: false, count: 1 } });
+  assert.deepEqual(categoryCovers([card("Ladies Belly", "old.jpg", false)]), { "Ladies Belly": { image: "old.jpg", thumb: null, podium: false, count: 1 } });
+  assert.deepEqual(categoryCovers([card("Hawai chappal", null)]), { "Hawai chappal": { image: null, thumb: null, podium: false, count: 1 } });
 });

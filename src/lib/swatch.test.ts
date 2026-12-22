@@ -40,3 +40,20 @@ test("two colours split diagonally, more in equal slices, one is solid", () => {
     "conic-gradient(from 45deg, #111111 0 33.3%, #222222 0 66.7%, #333333 0 100.0%)",
   );
 });
+
+test("the shop's two-colour names after the clean-up are all read", () => {
+  for (const name of ["Black/Fl.Green", "Navy/S.Blue", "Burgundy/Camel", "Camel/Tan", "Sage/Olive", "Tulip/Purple", "Pista/Bt.Green", "R.Blue/N.Green", "Military Grn", "Dark Slate", "Royal Blue"]) {
+    assert.ok(swatchColours(name), name);
+  }
+  assert.equal(swatchColours("S.Blue")?.[0], swatchColours("Sky Blue")?.[0]);
+  assert.equal(swatchColours("Royal Blue")?.[0], swatchColours("R.Blue")?.[0]);
+});
+
+test("an unknown short form shows the colour after the dot; Mix is blue, red and black", () => {
+  assert.deepEqual(swatchColours("S.Grn"), swatchColours("Grn"));
+  assert.deepEqual(swatchColours("Kon.Bl/Wht"), swatchColours("Bl/Wht"));
+  assert.deepEqual(swatchColours("G/White"), swatchColours("White"));
+  assert.deepEqual(swatchColours("N.Blue"), swatchColours("Navy"));
+  assert.equal(swatchColours("Mix")?.length, 3);
+  assert.equal(swatchColours("Xyz.Qq"), null);
+});

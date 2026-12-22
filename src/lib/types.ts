@@ -5,7 +5,7 @@
 export type Podium = { svg: string | null; color: string | null; offset: number };
 
 // podium: a website photo (cut-out) to show on a podium; normal photos have none.
-export type Media = { type: "image" | "video"; url: string; podium?: Podium | true | false };
+export type Media = { type: "image" | "video"; url: string; thumb?: string; podium?: Podium | true | false };
 
 export type Size = {
   size: string;
@@ -58,7 +58,15 @@ type ProductBase = {
 export type ProductCard = ProductBase & {
   group_id: string;
   slug?: string;
-  colors: { id: string; slug?: string; color: string; image: string | null; podium?: Podium | true | false; in_stock: boolean }[];
+  colors: {
+    id: string;
+    slug?: string;
+    color: string;
+    image: string | null;
+    thumb?: string | null; // small copy of the photo for cards (missing from older backends)
+    podium?: Podium | true | false;
+    in_stock: boolean;
+  }[];
 };
 
 // The whole article (all colours); selected_color is the colour that was opened.
@@ -80,7 +88,7 @@ export type Filters = {
   age_categories: string[]; // categories where the age filter applies
   ages_by_category?: Record<string, string[]>; // age ids in stock per category
   // Photos the owner chose for categories (missing from older backends).
-  category_photos?: Record<string, { image: string; podium: Podium | false }>;
+  category_photos?: Record<string, { image: string; thumb?: string | null; podium: Podium | false }>;
   price: { min: number; max: number } | null;
 };
 
