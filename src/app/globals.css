@@ -18,8 +18,6 @@
   --sale: #C8102E;
   --ok: #17733F;
   --warm: #FAF6EF;
-  --deal: #FFB703;          /* discount badge */
-  --on-deal: #141414;
   --tile-ink: #111418;      /* text on photo tiles, light in both themes */
   --radius: 12px;
   --radius-sm: 8px;
@@ -44,8 +42,6 @@
   --sale: #F08A8A;
   --ok: #6FCF97;
   --warm: #1E1C18;
-  --deal: #FFC23D;
-  --on-deal: #141414;
   color-scheme: dark;
 }
 /* Phones set to dark get dark tokens before any script runs; an explicit light choice wins. */
@@ -64,8 +60,6 @@
     --sale: #F08A8A;
     --ok: #6FCF97;
     --warm: #1E1C18;
-    --deal: #FFC23D;
-    --on-deal: #141414;
     color-scheme: dark;
   }
 }
@@ -281,7 +275,7 @@ body:has(.buy-bar) .wa-float, body:has(.checkout-bar) .wa-float { display: none;
 /* Room under the footer so the WhatsApp button never covers its last row. */
 .footer-base { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
 
-/* ---- Product card (from Bazaar Bold): outlined, saffron discount badge ---- */
+/* ---- Product card (from Bazaar Bold): outlined, white label or discount tab ---- */
 .card { min-width: 0; display: grid; }
 .card-link {
   display: flex; flex-direction: column; height: 100%; overflow: hidden;
@@ -298,11 +292,17 @@ body:has(.buy-bar) .wa-float, body:has(.checkout-bar) .wa-float { display: none;
   background: rgb(255 255 255 / .92); color: var(--tile-ink); font-size: .75rem; font-weight: 700;
 }
 .card-tag-out { background: var(--tile-ink); color: #FFFFFF; }
-.card-off {
-  position: absolute; left: 8px; top: 8px; z-index: 4; padding: 3px 8px; border-radius: 6px;
-  background: var(--deal); color: var(--on-deal);
-  font-family: var(--head); font-size: .8rem; font-weight: 900; letter-spacing: .01em;
+/* Label or discount tab: joined to the photo's top-left corner, white in both themes, coloured icon. */
+.card-label {
+  position: absolute; left: 0; top: 0; z-index: 4; display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 12px 5px 10px; border-radius: 0 0 12px 0;
+  background: rgb(255 255 255 / .95); color: var(--tile-ink); box-shadow: 1px 1px 4px rgb(0 0 0 / .10);
+  font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
 }
+.card-label svg { width: 11px; height: 11px; flex: none; fill: currentColor; }
+.card-label-top svg { fill: #C8102E; }
+.card-label-new svg { fill: #2547D0; }
+.card-label-off svg { fill: #17733F; }
 .card-out .card-tile img { opacity: .55; }
 .card-body { padding: 10px 12px 12px; display: grid; gap: 2px; align-content: start; }
 .card-title { font-family: var(--text); font-size: .95rem; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

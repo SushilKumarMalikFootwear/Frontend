@@ -13,9 +13,7 @@ export type Token =
   | "on-accent"
   | "sale"
   | "ok"
-  | "warm"
-  | "deal"
-  | "on-deal";
+  | "warm";
 
 export const PALETTE: Record<"light" | "dark", Record<Token, string>> = {
   light: {
@@ -32,8 +30,6 @@ export const PALETTE: Record<"light" | "dark", Record<Token, string>> = {
     sale: "#C8102E",
     ok: "#17733F",
     warm: "#FAF6EF",
-    deal: "#FFB703",
-    "on-deal": "#141414",
   },
   dark: {
     bg: "#121417",
@@ -49,8 +45,6 @@ export const PALETTE: Record<"light" | "dark", Record<Token, string>> = {
     sale: "#F08A8A",
     ok: "#6FCF97",
     warm: "#1E1C18",
-    deal: "#FFC23D",
-    "on-deal": "#141414",
   },
 };
 
@@ -64,7 +58,6 @@ export const PAIRS: [Token, Token][] = [
   ["muted", "surface"],
   ["muted", "warm"],
   ["on-accent", "accent"],
-  ["on-deal", "deal"],
   ["on-accent", "accent-hover"],
   ["accent", "bg"],
   ["accent", "surface"],

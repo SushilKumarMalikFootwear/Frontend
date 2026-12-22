@@ -5,10 +5,10 @@ import { ShoePlaceholder } from "./Logo";
 import { ShoeOnPodium } from "./ShoeOnPodium";
 import { SafeImg } from "./SafeImg";
 import { productPath } from "@/lib/urls";
-import { cardLabel } from "@/lib/tags";
+import { cardLabel, labelKind, type LabelKind } from "@/lib/tags";
 
 // One product colour. The whole card is one link; sizes are chosen on the product page.
-// One label (Top selling, New arrival or the shop's own) takes the place of the discount badge.
+// One label (Top selling, New arrival or the shop's own) takes the place of the discount tab.
 export function ProductCard({ product, eager = false }: { product: Card; eager?: boolean }) {
   const own = product.colors[0];
   const image = own?.image || null;
@@ -16,7 +16,8 @@ export function ProductCard({ product, eager = false }: { product: Card; eager?:
   // Discount of the cheapest size range, against that range's own MRP.
   const off = percentOff(product.price_min, product.price_min_mrp);
   const href = productPath(product);
-  const badge = cardLabel(product.tags) ?? (off ? `${off}% OFF` : null);
+  const label = cardLabel(product.tags);
+  const kind = label ? labelKind(label) : null;
   return (
     <article className={`card${product.in_stock ? "" : " card-out"}`}>
       <Link href={href} className="card-link">
@@ -28,12 +29,19 @@ export function ProductCard({ product, eager = false }: { product: Card; eager?:
           ) : (
             <ShoePlaceholder />
           )}
-          {badge && (
-            <span className="card-off">
-              {badge}
+          {label ? (
+            <span className={`card-label card-label-${kind}`}>
+              {kind && kind !== "own" && <LabelIcon kind={kind} />}
+              {label}
               <span className="sr-only">, </span>
             </span>
-          )}
+          ) : off ? (
+            <span className="card-label card-label-off">
+              <LabelIcon kind="off" />
+              {off}% OFF
+              <span className="sr-only">, </span>
+            </span>
+          ) : null}
           {!product.in_stock && <span className="card-tag card-tag-out">Out of stock</span>}
         </div>
         <div className="card-body">
@@ -57,6 +65,22 @@ export function ProductCard({ product, eager = false }: { product: Card; eager?:
         </div>
       </Link>
     </article>
+  );
+}
+
+// Star for Top selling, sparkle for New arrival, price tag for a discount.
+const ICONS = {
+  top: "M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z",
+  new: "M12 1c.6 5.5 3.5 8.4 9 9-5.5.6-8.4 3.5-9 9-.6-5.5-3.5-8.4-9-9 5.5-.6 8.4-3.5 9-9z",
+  off: "M3 3h8.6l9.7 9.7-8.6 8.6L3 11.6V3zm4.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+};
+
+function LabelIcon({ kind }: { kind: Exclude<LabelKind, "own"> | "off" }) {
+  const d = ICONS[kind];
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }
 
