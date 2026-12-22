@@ -207,7 +207,8 @@ p { margin: 0; }
 }
 .search { display: none; position: relative; }
 .search.open {
-  display: block; position: absolute; left: 0; right: 0; top: var(--header-h);
+  /* z-index: the menu row below is positioned too and would show through. */
+  display: block; position: absolute; left: 0; right: 0; top: var(--header-h); z-index: 1;
   padding: 8px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--bg);
   border-bottom: 1px solid var(--line); animation: enter .18s var(--ease-out);
 }
